@@ -122,8 +122,8 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
         (`issue-convention.md` 의 `## 선행 조건·후속 작업 섹션`). 후속 이슈 번호는 다 만든 뒤에야 정해져서
         a 에서 함께 넣지 못한다
         - 값은 d 의 note 행에서 옮긴다 — 지어내지 않는다
-        - 이슈별 diff 를 한 화면에 모아 **한 번** 승인받고, 이슈마다 `/wtflow:issue --rewrite <N>` 로 반영한다.
-          이 섹션만 바뀌는 재작성이라 이슈마다 다시 묻지 않는다(`issue-convention.md` 의 `### 재작성`)
+        - `/wtflow:issue --rewrite <N>,<N>,…` 한 번으로 넣는다 — 이슈별 diff 를 한 화면에 모아 **한 번** 승인받고
+          이슈마다 다시 묻지 않는다(그 스킬의 `### 여러 이슈를 한 번에`)
         - 기존 이슈를 마일스톤에 붙인 경우(「이슈 더 붙여」)도 같다 — 그 이슈와, 선행·후속이 바뀐 이슈에 넣는다
    - ⚠️ **브랜치는 여기서 만들지 않는다** — 이름 유도도 생성도 `/wtflow:plan` 몫이다.
      `worktree/` prefix 는 쓰지 않는다 (CLAUDE.md `브랜치 이름 규칙`)
