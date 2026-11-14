@@ -1,14 +1,14 @@
 ---
 name: milestone
 description: 여러 이슈에 걸친 마일스톤 note 작성·갱신 + 이슈 분할 생성. 페이로드·타입·에러코드를 ~/.claude/notes 에 한 벌로 두고 각 이슈의 plan 이 그 경로를 조립해 읽는다. "마일스톤 계획/여러 이슈로 쪼개줘" 요청에.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill
 ---
 
 # /wtflow:milestone — 마일스톤 계약 문서
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지)를 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지), `${CLAUDE_PLUGIN_ROOT}/references/note-lock.md`(note 쓰기·착수 표 게시의 동시 수정 방지)를 읽는다.**
 
 이슈는 "무엇/왜"의 짧은 메모여야 하는데(wtflow:issue 계약 4), 여러 이슈가 엮인 작업은 착수 전에
 페이로드·타입·에러코드·호출 순서까지 정해두게 된다. **그걸 적을 곳이 없어서 이슈가 비대해진다.**
@@ -69,6 +69,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
 4. **문서 경로 확정** — `~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`
    (`<식별자>`: GitLab `iid` / GitHub `number` / Gitea `id`. `<slug>`: 제목을 의미 기반 영어
    kebab-case, 최대 5단어). 있으면 **갱신 모드** — Read 후 병합, 통째로 덮어쓰지 않는다.
+   **note 를 쓸 때마다 락을 잡고 다시 읽은 뒤 쓴다**(`note-lock.md`) — 다른 이슈 세션이 같은 note 를 고치고 있을 수 있다.
    **본문 규격은 `note-format.md` 의 `## 마일스톤 note 형식`, 무엇을 안 적는지는 같은 문서의
    `## 계약·설계 저장소이지 상태 저장소가 아니다`** — 여기 사본을 두지 않는다
 
@@ -250,6 +251,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
   착수 표로 바꾼다. `## 진행 순서` 가 없으면 기존 설명 뒤에 빈 줄 하나를 두고 붙인다.
   다시 게시해도 표만 바뀌고 사람이 쓴 설명은 남는다
 - **게시 전에 지금 설명을 읽는다** — 마일스톤 조회 응답의 `description`. 읽지 않고 덮으면 사람이 쓴 설명이 사라진다
+  - **읽기부터 게시까지 note 락 안에서 한다**(`note-lock.md`) — 같은 PC 의 두 세션이 각자 읽은 설명으로 게시하면 한쪽 행이 사라진다
 - 명령·렌더 여부·저장소마다 갱신하는 호스트는 `host-adapter.md` 의 `### 마일스톤 설명 갱신 — 착수 표 게시`
 - **상태는 게시한 순간의 것이다** — 이슈가 닫혀도 설명은 저절로 안 바뀐다. 다시 게시하려면 이 스킬을
   다시 부른다(「진행 순서 보여줘」). 이슈를 닫을 때 자동으로 다시 게시하는 것은 이 스킬 밖이다
@@ -263,7 +265,8 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
 `선행 조건`·`후속 작업` 이 바뀌었을 때. 새 항목을 더하기만 해서 기존 이슈에 나오는 값이 없으면
 영향 이슈가 0개다 — 그 사실을 한 줄로 알리고 끝낸다.
 
-1. **결정 기록** — note `결정` 에 날짜·바꾼 내용(`앞의 「…」 안을 바꿈`)·까닭·대가 한 줄. 계약 6 의 결정 줄과 같은 꼴
+1. **결정 기록** — note `결정` 에 날짜·바꾼 내용(`앞의 「…」 안을 바꿈`)·까닭·대가 한 줄. 계약 6 의 결정 줄과 같은 꼴.
+   쓰는 것은 락 안에서다(`note-lock.md`)
    - **반영(3) 전에 다시 바꾸면 마지막 지시만 따른다** — 결정 줄을 덧붙이지 않고 고쳐서 최종 결정만 남긴다.
      반영 전의 중간 결정은 어느 이슈에도 간 적이 없어 남길 까닭이 없다
    - 반영한 뒤에 다시 바꾸는 것은 번복이 아니라 새 변경이다 — 결정 줄을 하나 더 쓰고 1 부터 다시 돈다
