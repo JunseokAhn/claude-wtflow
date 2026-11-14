@@ -1,14 +1,14 @@
 ---
 name: milestone
 description: 여러 이슈에 걸친 마일스톤 note 작성·갱신 + 이슈 분할 생성. 페이로드·타입·에러코드를 ~/.claude/notes 에 한 벌로 두고 각 이슈의 plan 이 그 경로를 조립해 읽는다. "마일스톤 계획/여러 이슈로 쪼개줘" 요청에.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, ListAgents, SendMessage
 ---
 
 # /wtflow:milestone — 마일스톤 계약 문서
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지), `${CLAUDE_PLUGIN_ROOT}/references/note-lock.md`(note 쓰기·착수 표 게시의 동시 수정 방지)를 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지), `${CLAUDE_PLUGIN_ROOT}/references/note-lock.md`(note 쓰기·착수 표 게시의 동시 수정 방지)를 읽는다. `## 계약 변경 전파` 를 돌 때만 `${CLAUDE_PLUGIN_ROOT}/references/contract-change-notice.md`(작업 중 세션 알림)도 읽는다.**
 
 이슈는 "무엇/왜"의 짧은 메모여야 하는데(wtflow:issue 계약 4), 여러 이슈가 엮인 작업은 착수 전에
 페이로드·타입·에러코드·호출 순서까지 정해두게 된다. **그걸 적을 곳이 없어서 이슈가 비대해진다.**
@@ -290,6 +290,11 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
    - 확인·반영·닫힌 이슈 처리는 그 스킬이 한다(`### 여러 이슈를 한 번에`·`### 닫힌 이슈`) — **여기서 따로 묻지 않는다**
    - note 경로·섹션 이름은 넘기지 않는다(계약 8a)
 4. **결과 보고** — 반영·건너뜀·실패 이슈를 한 줄씩. 분할 행이 바뀌었으면 착수 표를 다시 내고 게시한다(`### 설명에 게시`)
+5. **작업 중인 세션에 알린다** — 반영한 영향 이슈를 작업 중인 같은 PC 의 세션(세션 이름 `#<N>-…`)에만
+   바뀐 내용을 보낸다. 대상 고르기·메시지 꼴·받은 세션이 할 일은 `contract-change-notice.md` 가 갖는다.
+   묻지 않는다 — 대상 세션의 사용자가 그 자리에서 판단한다
+   - 3 에서 반영하지 않은 이슈(이슈별로 고르기에서 뺀 것)의 세션에는 보내지 않는다 — 본문이 안 바뀌었다
+   - 세션 메시지 도구가 없는 환경은 한 줄로 알리고 건너뛴다
 
 ## 되묻기
 
