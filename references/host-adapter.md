@@ -67,6 +67,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | 이슈 생성 | `gh issue create -t … -l … -F <파일>` | `glab issue create -t … -l … -d "…"` | `tea issue create -t … -l …` |
 | 이슈 본문 쓰기 | `gh issue edit <N> --body-file <파일>` | `glab issue update <N> -d "$(cat <파일>)"` | `tea issue edit <N>` |
 | 이슈 닫기 | `gh issue close <N>` | `glab issue close <N>` | `tea issue close <N>` |
+| 이슈 담당자 지정 — 자기 | `gh issue edit <N> --add-assignee @me` | `glab issue update <N> --assignee <사용자>` — 사용자 이름은 `glab api user` 의 `username`, 미확인 | `tea issues edit <N> --add-assignees <사용자>` — 미확인 |
 | 이슈 다시 열기 | `gh issue reopen <N>` | `glab issue reopen <N>` | `tea issue reopen <N>` |
 | 이슈 댓글 달기 | `gh issue comment <N> --body-file <파일>` | `glab issue note <N> -m "$(cat <파일>)"` | `tea comment <N> "$(cat <파일>)"` |
 | 라벨 목록 | `gh label list` | `glab label list -R <repo>` | `tea label ls` |
