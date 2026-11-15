@@ -60,16 +60,32 @@ GET /posts?cursor=&size=                    ★
 | `✖` | 삭제 |
 
 ```
-GET /posts?cursor=&size=                    ★   따름 — UserController.kt:42
+GET /posts?cursor=&size=                    ★
  └▶ PostController.list()                   ✎
      └▶ PostQueryService.findPage()         ★
-         └▶ PostRepository                  ✎
-             ├─ (A) 커서   WHERE id < :cursor ORDER BY id DESC          ← CommentRepository.kt:21
-             └─ (B) 오프셋 ORDER BY id DESC LIMIT :size OFFSET :off    ← UserRepository.kt:30
- ◀── PostDto { authorName — 탈퇴 회원이면 null }  계약
+         ├▶ PostRepository                  ✎
+         │   ├─ (A) 커서   WHERE id < :cursor ORDER BY id DESC          ← 댓글 목록 조회
+         │   └─ (B) 오프셋 ORDER BY id DESC LIMIT :size OFFSET :off    ← 회원 목록 조회
+         └▶ PostRepository.countByAuthor()  ★   따르지 않음 — 같은 이름의 countByUser 는 전부 읽고 셈
+ ◀── PostDto
+
+관례대로 구현
+  게시글 목록 응답    return ApiResponse.ok(page)
+  게시글 없음 에러    throw BusinessException(ErrorCode.POST_NOT_FOUND)
+
+마일스톤 계약
+  작성자 이름 필드    authorName: String? — 탈퇴 회원이면 null
 ```
 
-- **줄 끝에 관례 판정을 붙인다** — `따름`·`따르지 않음`·`관례 없음`·`관례 충돌`·`계약`. 관례를 따르는 줄은 근거 `파일:줄` 하나
+- **흐름에는 고를 것만 판정을 붙인다** — 줄 끝 판정은 `관례 없음`·`관례 충돌`(갈래)과 `따르지 않음` 뿐이다.
+  `따르지 않음` 은 이유를 그 줄 끝에 남긴다 — 관례를 깨는 자리라 흐름 위에서 보여야 한다
+- **관례를 따르는 항목은 흐름 아래 `관례대로 구현` 묶음으로 뺀다** — 고를 것이 없는 줄이 흐름에 섞이면 읽을 것만 는다.
+  노드(★·✎·✖)는 흐름에 그대로 두고, 그 노드를 **어떤 방식으로** 짜는지만 묶음으로 간다
+- **마일스톤 note 의 계약 값은 `마일스톤 계약` 묶음으로 따로 뺀다** — 관례가 아니라 이 마일스톤에서 정한 값이라 출처가 다르다
+- **묶음 한 줄 = 무엇의 + 실제 코드 한 줄** — `게시글 없음 에러` 처럼 무엇의 응답·에러·필드인지를 앞에 둔다.
+  이름만(`에러 메시지`) 적으면 무슨 뜻인지 모르고, 파일 위치는 판단에 쓰이지 않아 적지 않는다
+  - 갈래의 `←` 근거도 같다 — 파일 위치 말고 그 방식을 쓰는 기능 이름(`댓글 목록 조회`)
+- **묶음에 줄이 없으면 그 묶음 제목도 내지 않는다**
 - **갈래는 관례가 없거나 충돌하는 자리에만** — `(A)`·`(B)` 로 갈라 그리고 갈래마다 근거 관례를 `←` 로 단다.
   결정 질문의 보기 라벨은 이 갈래 이름을 그대로 쓴다(§12 결정 질문)
 - **고른 뒤에는 고른 갈래만 남긴 흐름을 다시 낸다** — 그 줄 끝은 `결정 — <고른 까닭>`. Step 표는 이 흐름에서 나온다
