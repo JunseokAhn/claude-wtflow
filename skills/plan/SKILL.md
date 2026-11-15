@@ -1,7 +1,7 @@
 ---
 name: plan
 description: 워크트리·분기 셋업 + 계획 note 로드(읽기 전용) + Step 작업계획 출력. 이슈번호로도, 이슈 없이 작업 설명만으로도(adhoc) 시작 가능 — 이슈 모드만 호스트 CLI(gh·glab·tea) 필요. 인자 -b/-p/-r. "이슈 N 작업 시작/plan", "이슈 없이 이거 작업 시작" 요청에. 사용자만 호출.
-allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
+allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
 disable-model-invocation: true
 ---
 
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈·§4 트레이드오프·§5 이해 퀴즈 — 어느 Step 을 착수 전에 멈출지, 그리고 §10 완료 조건 — 계획 단계에서 1회 묻는다), `learning-direction.md`(§9 커밋 경계·§12 결정 질문)를 읽는다. 설계 개요의 선례 대조는 `${CLAUDE_PLUGIN_ROOT}/references/precedent-survey.md`(선례 조사 절차)를 읽는다. `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)는 커밋 때 쓰는 것이라 읽지 않는다. **조건부로만 읽는 것 둘** — 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜). 해당 안 되면 읽지 않는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈·§4 트레이드오프·§5 이해 퀴즈 — 어느 Step 을 착수 전에 멈출지, 그리고 §10 완료 조건 — 계획 단계에서 1회 묻는다), `learning-direction.md`(§9 커밋 경계·§12 결정 질문)를 읽는다. 설계 개요의 선례 대조는 `${CLAUDE_PLUGIN_ROOT}/references/precedent-survey.md`(선례 조사 절차)를 읽는다. `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)는 커밋 때 쓰는 것이라 읽지 않는다. **조건부로만 읽는 것 셋** — 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
 
 ## 작업 문서
 
@@ -142,6 +142,9 @@ disable-model-invocation: true
      - 둘이 어긋나면 note 를 따르고 어긋났다고 한 줄 알린다 — note 가 원본이다. 이슈 본문은 고치지 않는다
      - **선행 이슈가 아직 열려 있으면 그 사실을 적는다**(`#12 열림`) — 이슈 조회 한 번씩. 시작을 막지는 않는다
      - 둘 다 없으면(마일스톤 없음·행 없음) 이 줄을 내지 않는다
+   - **마일스톤에 배정된 이슈면 착수 표의 자기 행을 고쳐 게시한다** — 담당자가 비었으면 자기를 담당자로 넣고,
+     자기 행과 후속 이슈 행의 상태 칸만 바꾼다(`progress-row-update.md`). 묻지 않는다.
+     note 가 없는 PC 면 건너뛴다. 바뀐 행이 있으면 한 줄로 알린다
 
 8. **plan 출력** — 작업 정의 + 계약 6 의 계획 문서 + **코드 분석 결과**로 **설계 개요를 먼저 내고**,
    결정이 필요한 항목을 물은 뒤(§12 결정 질문) 확정된 설계 개요에서 작업 단계를 뽑는다(`## plan 출력 형식`).
