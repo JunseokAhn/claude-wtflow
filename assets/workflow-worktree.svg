@@ -65,7 +65,7 @@
     <line x1="842" y1="280" x2="882" y2="280" stroke="#0d9488" stroke-width="2" marker-end="url(#arrowT)"/>
 
     <rect x="884" y="238" width="206" height="84" rx="12" fill="#ecfeff" stroke="#0d9488" stroke-width="1.5"/>
-    <text x="898" y="268" class="box">④ /wtflow:commit</text>
+    <text x="898" y="268" class="box">④ /wtflow:step</text>
     <text x="898" y="292" class="sub">태스크마다 호출</text>
     <text x="898" y="311" class="sub">→ Step 분기에 커밋 누적</text>
   </g>
