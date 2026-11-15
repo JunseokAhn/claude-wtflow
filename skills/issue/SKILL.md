@@ -111,7 +111,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 
     절차·형식·건너뛰는 조건은 §8 진행 방향.
     묻기 직전에 같은 문서의 `## 질문을 내기 전 검사` 를 거친다 — 안들의 작업 항목 초안이 같으면 묻지 않는다.
-    **여기 사본을 두지 않는다** — 확인 질문은 컨벤션이 아니라 작업 규율이라 저장소가 이슈
+    확인 질문은 컨벤션이 아니라 작업 규율이라 저장소가 이슈
     컨벤션을 덮어도 남는다(`convention-precedence.md`).
 
     - 고른 안이 계약 4 의 **작업 항목 구성을 정한다.** 방향을 정하기 전에 본문을 쓰지 않는다
@@ -140,7 +140,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 ### 절차
 
 **조회·파일 경유·`WTFLOW_BODY_REWRITE=1`·미리보기 의무는 `body-rewrite.md` 가 갖는다.**
-여기 사본을 두지 않는다 — 아래는 이 스킬에서만 다른 부분이다.
+아래는 이 스킬에서만 다른 부분이다.
 
 1. **현재 본문을 먼저 읽는다** (`body-rewrite.md` 의 `## 읽지 않고 쓰지 않는다`)
 2. **템플릿을 읽는다** — `issue-convention.md` 의 `## 본문 템플릿` 1~2 그대로. 현재 본문이 템플릿과 어긋나 있어도
@@ -274,5 +274,5 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 ## 비고
 
 - 이슈 컨벤션(라벨·제목 규칙·본문 규칙·템플릿·확인 절차)은
-  `issue-convention.md` 가 갖는다 — **여기 사본을 두지 않는다.** 저장소가 그 문서를 갈아끼우면 이 스킬은
+  `issue-convention.md` 가 갖는다. 저장소가 그 문서를 갈아끼우면 이 스킬은
   그대로 새 규칙으로 돈다
