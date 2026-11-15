@@ -30,16 +30,7 @@
 ## 그리는 법 — 요청 흐름 화살표
 
 **구역을 따로 늘어놓지 않고, 요청이 지나가는 순서대로 한 흐름에 꿴다.** 구역별 표로는 어느 레이어에서 무엇이
-바뀌고 그게 어디로 이어지는지가 안 보인다. 흐름 위에 놓으면 API·조회·SQL·페이로드가 제자리에 붙는다.
-
-```
-GET /posts?cursor=&size=                    ★
- └▶ PostController.list()                   ✎
-     └▶ PostQueryService.findPage()         ★
-         └▶ PostRepository.findByCursor()   ✎
-             └▶ posts WHERE id < :cursor ORDER BY id DESC
- ◀── PostDto { authorName — 탈퇴 회원이면 null }
-```
+바뀌고 그게 어디로 이어지는지가 안 보인다. 흐름 위에 놓으면 API·조회·SQL·페이로드가 제자리에 붙는다. 예시는 아래 `### plan` 의 흐름이다.
 
 - **흐름의 시작은 진입점이다** — API 면 메서드·경로, API 가 아니면 이벤트 구독·배치·명령 같은 그 작업의 진입점
 - **진입점마다 흐름 하나** — 새 API 가 둘이면 흐름도 둘. 공통으로 지나는 아래 레이어는 흐름마다 다시 적는다
