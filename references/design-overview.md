@@ -80,6 +80,38 @@ GET /posts?cursor=&size=                    ★   따름 — UserController.kt:4
   ```
 - **이 작업의 주요 관심사만 그린다** — 관계없는 구역은 안 그린다(`## 구역`). 제거가 목적인 작업이면 `✖` 줄이 흐름의 중심이 된다
 
+### briefing — 실제로 된 하나를 diff 블록으로
+
+**briefing 의 최종 설계 개요는 결과다.** 갈래도 선례 판정도 없이, 실제로 만들어진 흐름 하나를 그린다.
+plan 보다 구체적이다 — 바뀐 것은 고치기 전과 고친 뒤를 둘 다 보인다.
+
+````
+```diff
++ GET /posts?cursor=&size=
+-  └▶ PostController.list(page, size)
++  └▶ PostController.list(cursor, size)
++      └▶ PostQueryService.findPage()
+-          └▶ PostRepository.findAllPaged()
++          └▶ PostRepository.findByCursor()
+               └▶ posts WHERE id < :cursor ORDER BY id DESC     인덱스 posts(id DESC) V12
+-  DELETE /posts/legacy-list
+   ◀── PostDto { authorName — 탈퇴 회원이면 null }
+```
+````
+
+| 줄 머리 | 뜻 | 색 (`diff` 블록을 그리는 곳) |
+|---|---|---|
+| `+` | 신규 | 녹색 |
+| `-` | 삭제 | 빨강 |
+| `-` 다음 줄 `+` | 변경 — 고치기 전 / 고친 뒤 | 빨강 / 녹색 |
+| 공백 | 손대지 않은 노드 — 흐름을 잇는 자리 | 없음 |
+
+- **변경은 두 줄을 붙여 쓴다** — `-` 줄 바로 아래 같은 깊이의 `+` 줄. 사이에 다른 줄을 끼우면 삭제와 신규로 읽힌다
+- **본문만 바뀌어 두 줄이 같아지면** 고친 뒤 줄 끝에 무엇이 바뀌었는지 한 마디를 붙인다 — `(조건 추가)`
+- 판정은 아래 `## diff 에서 구역별 변경을 뽑는 법` 으로 한다 — 지어내지 않는다
+- 붙여 넣는 곳(MR·Notion)에서 색이 나오고 화살표가 고정폭으로 정렬되도록 **`diff` 코드블록 안에 둔다**.
+  브리핑은 출력 전체를 펜스로 감싸므로 바깥 펜스는 백틱 4개다(`wtflow:briefing` 계약 6)
+
 ## diff 에서 구역별 변경을 뽑는 법
 
 **briefing 이 최종 설계 개요를 채울 때 쓴다.** 출처는 작업 범위의 diff 하나다(`git diff <accumulator base>..HEAD`) —
