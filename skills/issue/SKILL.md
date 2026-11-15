@@ -22,7 +22,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 - 자연어: "이슈 본문 다시 써줘", "이슈 #14 갱신", "이슈 내용 고쳐줘", "이슈에 <내용> 반영해줘" 등
 - 슬래시: `/wtflow:issue --rewrite <N> [-t "<새 제목>"] [-R <group>/<repo>] [--no-milestone]`
 - 여러 이슈: `/wtflow:issue --rewrite <N>,<N>,… "<바꾸는 까닭>"` (아래 `### 여러 이슈를 한 번에`)
-- `--no-milestone`: 반영 뒤 마일스톤 쪽으로 잇지 않는다(`### 마일스톤 쪽으로 잇는다`). **`wtflow:milestone` 이 재작성을 부를 때, 계약 변경 알림을 받은 세션이 재플랜하며 자기 이슈를 고칠 때 붙이는 인자다**(`contract-change-notice.md` 의 `## 받는 쪽`) —
+- `--no-milestone`: 반영 뒤 마일스톤 쪽으로 잇지 않는다(`### 마일스톤 쪽으로 잇는다`). **`wtflow:milestone` 이 재작성을 부를 때, 계약 변경 알림을 받은 세션이 그 변경만 자기 이슈에 옮길 때 붙이는 인자다**(`contract-change-notice.md` 의 `## 받는 쪽`) —
   사용자가 붙이면 이슈만 고치고 note·착수 표·다른 이슈는 옛 내용으로 남는다
 
 ⚠️ **이슈 본문을 바꾸는 경로는 재작성 모드 하나다** — 규율은 `body-rewrite.md` 가 갖는다.
@@ -168,7 +168,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
    - 이 PC 에 그 마일스톤 note(`~/.claude/notes/<group>/_milestone/<식별자>-*.md`)가 없다
    - note 의 `이슈 분할` 표에 이 이슈 행이 없다
    - 반영한 이슈가 없다 — 사용자가 거부했거나 반영이 전부 실패했다
-   - **`--no-milestone` 을 받았다** — 마일스톤 쪽이 부른 재작성이거나, 그 전파의 알림을 받은 세션의 재작성이다. 거기서 다시 마일스톤을 부르면 같은 변경으로
+   - **`--no-milestone` 을 받았다** — 마일스톤 쪽이 부른 재작성이거나, 그 전파의 알림을 받은 세션이 변경만 옮긴 재작성이다. 거기서 다시 마일스톤을 부르면 같은 변경으로
      전파가 또 돌아 note 결정 줄과 확인 질문이 한 번 더 생긴다. 배정도 읽지 않는다
 3. **넘긴다** — `Skill(wtflow:milestone)` 로 계약 변경 전파를 부른다(그 스킬의 `### 이슈 재작성에서 불렸을 때`). 넘기는 것:
    - 반영한 이슈 번호와 이슈별 바뀐 줄(diff 의 `-`·`+` 줄 그대로) · 제목을 바꿨으면 옛 제목 → 새 제목
