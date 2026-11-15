@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈·§4 트레이드오프·§5 이해 퀴즈 — 어느 Step 을 착수 전에 멈출지, 그리고 §10 완료 조건 — 계획 단계에서 1회 묻는다), `learning-direction.md`(§9 커밋 경계·§12 결정 질문)를 읽는다. 설계 개요의 선례 대조는 `${CLAUDE_PLUGIN_ROOT}/references/precedent-survey.md`(선례 조사 절차)를 읽는다. `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)는 커밋 때 쓰는 것이라 읽지 않는다. **조건부로만 읽는 것 셋** — 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈·§4 트레이드오프·§5 이해 퀴즈 — 어느 Step 을 착수 전에 멈출지, 그리고 §10 완료 조건 — 계획 단계에서 1회 묻는다), `learning-direction.md`(§9 커밋 경계·§12 결정 질문)를 읽는다. 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법)와 `precedent-survey.md`(선례 조사 절차)를 읽는다. `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)는 커밋 때 쓰는 것이라 읽지 않는다. **조건부로만 읽는 것 셋** — 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
 
 ## 작업 문서
 
@@ -229,7 +229,7 @@ disable-model-invocation: true
 
 1. **키워드 추출** — 작업 정의에서 도메인 명사·함수명·파일명·에러 메시지·클래스명 등
 2. **관련 파일 탐색** — 파일명/경로 패턴은 Glob(`**/*Auth*.kt`), 함수·식별자·에러 메시지는 Grep.
-   찾은 파일은 3의 설계 개요 `내부 구조` 구역에 쓴다
+   찾은 파일은 3의 설계 개요 흐름에 노드로 쓴다
 3. **설계 개요 + 선례 대조** — `### 설계 개요`. 관계있는 구역이 없으면 생략하고 4를 건너뛴다
 4. **결정 질문** — 설계 개요에서 `선례 없음`·`충돌` 인 항목만 묻는다(§12 결정 질문). 0개면 묻지 않는다.
    답을 설계 개요에 반영한 뒤 5로 간다 — **Step 표는 확정된 설계 개요에서 나온다**
@@ -243,7 +243,7 @@ disable-model-invocation: true
      `### Step 분할 감각` 으로 쪼갠 것이 곧 Step 목록이다. **표를 낸 뒤 커밋 경계를 고르게 한다**
      (§9 커밋 경계 — 확인이 아니라 선택이고, `Na` 문항과 같은 호출에 담는다.
      분해안이 Step 경계로 보아 하나면 묻지 않는다 — `## 질문을 내기 전 검사` ①)
-   - **확정된 설계 개요의 행이 Step 경계의 근거다** — 설계 개요의 구역·계층이 갈리는 자리에서 끊는다.
+   - **확정된 설계 개요의 흐름이 Step 경계의 근거다** — 흐름의 레이어·구역이 갈리는 자리에서 끊는다.
      결정 질문의 답이 경계를 바꿨으면 이슈 항목과 다른 분해안으로 낸다
    - 한 항목이 단독 commit 으로 감당 안 될 만큼 크면 보조 분해(하위 a/b)하되 **Step 은 항목 번호에 고정**
 6. **표 출력** (Step 열 = 작업 항목 번호):
@@ -254,46 +254,25 @@ disable-model-invocation: true
 | 2 ❓ | ... | `/wtflow:commit "..." --step 2` |
 | 3 ✍ | ... | `/wtflow:commit "..." --step 3` |
 
-**Step 표에 파일 목록 열을 두지 않는다** — 파일 경로는 표 앞의 설계 개요 `내부 구조` 구역이 이미 냈다.
+**Step 표에 파일 목록 열을 두지 않는다** — 파일 경로는 표 앞의 설계 개요 흐름이 이미 냈다.
 표에 다시 실으면 같은 경로가 두 번 나온다. Step 마다 손댈 자리는 그 Step 을 시작할 때 낸다.
 
 ### 설계 개요
 
-**이번 작업으로 코드가 어떻게 바뀌는지를 구역별로 보이는 표.** Step 표보다 먼저 낸다(절차 3).
-`wtflow:briefing` 이 작업을 마친 뒤 같은 구역으로 최종 설계 개요를 다시 낸다 — **구역 이름을 바꾸면 그쪽도 같이 고친다.**
+**이번 작업으로 코드가 어떻게 바뀔지를 요청 흐름 화살표로 보이고, 방식이 갈리는 자리는 갈래로 보여 고르게 한다.**
+Step 표보다 먼저 낸다(절차 3). **구역·그리는 법·기호·갈래는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`
+의 `## 구역`·`## 그리는 법`·`### plan — 갈래를 보이고 고르게 한다` 가 갖는다** — `wtflow:briefing` 의 최종 설계 개요와
+같은 구역·같은 화살표를 써야 해서 한 곳에 둔다. 여기 사본을 두지 않는다.
 
-| 구역 | 적는 것 |
-|---|---|
-| 내부 구조 | 레이어(Controller·Service·Repository·Record·Util·Migration)별 새로 만듦·고침·재사용 + 실제 파일 경로 |
-| API 형식 | 메서드·경로·요청·응답 형태 |
-| 조회 방식 | 페이징·정렬·필터, WHERE·ORDER 한 줄 |
-| SQL 방식 | 테이블·컬럼·인덱스·삭제 방식·마이그레이션 |
-| 페이로드 | 필드·타입·`null` 조건 |
-| 요청 흐름 | 새 API 가 있을 때만 대표 요청 하나를 Mermaid `sequenceDiagram` |
-
-- **행마다 선례 판정을 붙인다** — `따름`·`따르지 않음`·`선례 없음`·`충돌`. 찾는 법·판정 기준·표 형식은
+- **줄 끝마다 선례 판정을 붙인다** — `따름`·`따르지 않음`·`선례 없음`·`충돌`. 찾는 법·판정 기준은
   `precedent-survey.md` 가 갖는다. plan 의 조사 범위는 **이 이슈가 건드리는 코드 주변**이다
-- **관계없는 구역은 안 보인다** — 관계 여부는 코드 탐색에서 이번 작업이 건드리는 코드가 나왔는지로 정한다.
-  레이어 이름도 저장소가 쓰는 것으로 바꿔 적는다 — 위 표의 레이어는 예시다
 - **선례를 따르는 항목은 한 줄** — 묻는 것은 `선례 없음`·`충돌` 뿐이다(§12 결정 질문)
 - **마일스톤에 배정된 이슈** — 계약 6 의 마일스톤 note 에 있는 값(API·페이로드 등)은 그대로 가져오고
-  판정 칸에 `계약` 이라 적는다. 묻지 않는다
-- **방식까지만 적는다** — 메서드 본문·전체 SQL·파일별 변경 줄은 적지 않는다. 그건 구현 Step 몫이다
-- **구역이 하나도 안 남으면 설계 개요를 내지 않는다** — 생략했다는 줄도 남기지 않는다.
-  문서·포맷·이름변경만 바뀌는 작업이 대개 그렇다
+  줄 끝에 `계약` 이라 적는다. 묻지 않는다
 - **결정 질문이 있으면 설계 개요는 알림 재개로 낸다**(§1 예측 퀴즈 `### 어디에 두나`) — 설계 개요가 그 질문의 판단 자료다.
   질문이 없으면 설계 개요 바로 뒤에 Step 표를 낸다
 
-```
-설계 개요
-
-| 구역 | 내용 | 선례 |
-|---|---|---|
-| 내부 구조 | Controller 고침 `PostController.kt` · Service 새로 만듦 `PostQueryService.kt` | 따름 |
-| API 형식 | `GET /posts?cursor=&size=` → `ApiResponse<Page<PostDto>>` | 따름 — `UserController.kt:42` |
-| 조회 방식 | `WHERE id < :cursor ORDER BY id DESC` | 충돌 — 커서(`CommentRepository.kt:21`) · 오프셋(`UserRepository.kt:30`) |
-| 페이로드 | `authorName` — 탈퇴 회원이면 `null` | 계약 |
-```
+예시(결정 전·결정 후)는 `design-overview.md` 의 `### plan — 갈래를 보이고 고르게 한다` 에 있다.
 
 ### 셀 수 있는 상한 (쓰고 나서 센다)
 
@@ -303,9 +282,9 @@ disable-model-invocation: true
 | `권장 호출` 열 한 칸 | 1줄 — 호출 그대로, 부연 없이 |
 | 표 아래 `❓` 예고 | Step 당 2줄 |
 | 표 아래 `✍` 예고 | Step 당 1줄 |
-| 설계 개요 한 행 | 1줄 — 요청 흐름 다이어그램은 이 셈에서 뺀다 |
+| 설계 개요 한 줄 | 1줄 — 갈래 줄도 각각 1줄 |
 
-Step 행 수와 설계 개요 행 수는 이 셈에서 뺀다 — 개수가 작업 크기에서 나온다.
+Step 행 수와 설계 개요 줄 수는 이 셈에서 뺀다 — 개수가 작업 크기에서 나온다.
 
 ### 확인 질문 대상 표시
 
