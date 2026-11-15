@@ -18,11 +18,7 @@ disable-model-invocation: false
 - `<번호>` (필수): 진행할 **작업 항목 번호** = Step N = mirror 분기 `<mirror base>-<NNN>` 식별자(wtflow:plan plan 의 Step N = 작업 항목 N). 그 항목 **하나만** 구현·검증·커밋하고 멈춘다(`/wtflow:auto` 의 `--step` 은 「그 Step 까지」라 뜻이 다르다). 기존 Step 이면 mirror 를 전진, 신규면 생성한다
   - 커밋 제목은 받지 않는다 — 태스크마다 실제 변경에 맞춰 `commit-convention.md` 의 `## Subject` 로 짓는다(작업 항목 제목을 그대로 베끼지 않는다)
 - `--manual`: 이 항목의 **핵심 코드는 개발자가 직접 작성**한다(§2 사용자 작성). 구현 단계에서 멈춰 쓸 자리·쓰는 방법·완료 신호를 안내하고, 완료 신호를 받으면 리뷰한 뒤 검증·커밋으로 잇는다(안내 블록·입력별 처리는 §2 사용자 작성 `### 직접 작성 Step 에서는`). **이 플래그가 직접 작성을 켜는 유일한 방법이다**. `--defer-ask` 와 함께 와도 멈춘다 — 확인 질문이 아니라 개발자가 직접 요청한 멈춤이다
-- `-a <accumulator>`: 워크트리 브랜치 (예 `refactor/#30-metric-history-pg-migration`, 이슈 없는 작업이면 `refactor/+metric-history-pg-migration`). 미지정 시 자동 탐지:
-  ```
-  git branch --list '*/[#+]*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
-  ```
-  중 현재 HEAD 와 ancestry 를 공유하는 것(`-<NNN>` 은 mirror, `-squash` 는 스쿼시 브랜치라 제외)
+- `-a <accumulator>`: 워크트리 브랜치 (예 `refactor/#30-metric-history-pg-migration`, 이슈 없는 작업이면 `refactor/+metric-history-pg-migration`). 미지정 시 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지)
 - `--no-test`: 테스트 단계 생략
 - `--no-quiz`: 퀴즈(코드 퀴즈·예측 퀴즈·이해 퀴즈)만 생략 — 의도 재확인·트레이드오프 질문은 그대로 낸다(계약 9)
 - `--defer-ask`: **`/wtflow:auto` 가 순회 중에 넘기는 인자다** — 사용자 요청으로 직접 붙이지 않는다. 붙으면 두 가지가 달라진다

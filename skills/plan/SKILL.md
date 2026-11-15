@@ -53,12 +53,7 @@ disable-model-invocation: true
      **실패 시 중단·보고** — 다른 호스트의 CLI 로 재시도하지 않는다
    - adhoc → 이슈 CLI 를 부르지 않는다. `plan-adhoc.md` 의 질문으로 목표·범위를 확정하고,
      그게 이슈 본문 자리를 대신한다. 워크트리 안이면 mirror 분기로 기존 Step 진행을 읽는다
-   - 인자 없음 + 워크트리 안 → accumulator 에서 추론. **accumulator 탐지**:
-     ```
-     git branch --list '*/[#+]*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
-     ```
-     (accumulator·mirror·스쿼시 브랜치는 같은 prefix 를 쓰므로 `-<NNN>`·`-squash` 유무로 구분한다)
-     → HEAD 와 ancestry 를 공유하는 것이 accumulator
+   - 인자 없음 + 워크트리 안 → accumulator 에서 추론(`worktree-discipline.md` 의 accumulator 탐지)
 
 2. **워크트리 판별** — `git rev-parse --show-toplevel` + `git worktree list` 로 현재가 main 워킹트리가
    아닌 워크트리인지 보고, **현재 워크트리의 식별자와 요청을 비교**한다.
@@ -80,12 +75,8 @@ disable-model-invocation: true
    - **여기가 이 브랜치의 유일한 소유 지점이다** — 이름 유도도 생성도 전부 이 스킬이 한다.
      wtflow:issue 는 이름을 정하지 않는다(정해도 넘길 채널이 없어 slug 만 어긋난다)
    - `#` 때문에 브랜치명은 **항상 따옴표로 감싼다**(adhoc 도 형태를 맞춘다)
-   - ⚠️ prefix 에 **`worktree/` 를 쓰지 않는다** — 이 이름이 그대로 mirror base 이고 머지 커밋
-     메시지에 남는다
-   - 경로엔 `#`·`+` 를 넣지 않는다 (`#` 는 셸 주석 문자라 따옴표가 빠지면 조용히 잘린다)
+   - `worktree/` prefix 금지 · 경로에 `#`·`+` 금지 · slug 끝 `squash` 금지는 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`
    - slug 는 제목/작업 설명을 의미 기반 영어 kebab-case 로 옮긴 것(최대 5단어).
-     **`squash` 로 끝내지 않는다** — 스쿼시 브랜치와 구분이 안 돼 accumulator 탐지에서 빠진다
-     (`worktree-discipline.md` 의 `## 브랜치 이름 규칙 (세 종류, 역할이 다르다)`).
      **adhoc 은 slug 가 유일 식별자**라 기존 accumulator 와 겹치면 되묻는다(`-2` 자동 접미 금지)
    - **세션 이름도 같은 확인에 담는다** — `#<N>-<짧은 이름>`(adhoc 은 `+<짧은 이름>`). 짧은 이름은
      이슈 제목(adhoc 은 작업 설명)의 핵심을 **응답 언어의 명사구**로 줄인 것 — 공백 포함 20자 이내,
