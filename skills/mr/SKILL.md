@@ -243,5 +243,5 @@ Skill(wtflow:briefing) → /wtflow:briefing <base>..<이미 올라간 소스 브
 | 제목 | `변경 없음` 또는 `이전 → 이후` |
 
 - 상한 40줄은 `pr-convention.md` 의 `## 셀 수 있는 상한` 이 정한다
-- **바뀌는 줄이 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-implementation.md` 의
+- **바뀌는 줄이 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-predict-quiz.md` 의
   §1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 바뀌는 줄 원문과 수치. 셸 출력에만 두면 접혀서 안 보인다

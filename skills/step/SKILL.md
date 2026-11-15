@@ -9,7 +9,7 @@ disable-model-invocation: false
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈~§6 유지보수 비용·§10 완료 조건), `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)를 읽는다. `learning-direction.md`(§8 진행 방향·§9 커밋 경계)는 이슈·계획 단계 몫이라 읽지 않는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용)·`learning-done-criteria.md`(§10 완료 조건), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-code-quiz.md`(§7 코드 퀴즈)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. `learning-direction.md`·`learning-commit-boundary.md`(§8 진행 방향·§9 커밋 경계)는 이슈·계획 단계 몫이라 읽지 않는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 ## 호출
 
@@ -147,7 +147,7 @@ disable-model-invocation: false
 9. **작업 항목을 닫을 때 확인 질문 (소재나 동작 변화가 있을 때만)** — **닫는 커밋에서만 연다.** 닫기 전 커밋은 묻지 않고 지나간다 — 정상 경로라 요약에도 적지 않는다. 닫는 커밋·묻는 범위의 정의는 `learning-postcommit.md` 의 `## 언제`. 번호는 뒤지만 **실행은 계약 4 mirror 전진 직후, 계약 6 체크박스 동기화보다 앞이다.** 커밋이 있어야 사용자가 `git show` 로 코드를 놓고 답할 수 있고, 「의도와 다르다」 면 그 항목을 닫지 않아야 해서다. 절차는 §7 코드 퀴즈·§11 의도 재확인
 
    **소재를 거르는 기준, 형식, 두 절을 진행 여부와 한 호출에 담는 규칙, 넘칠 때 창을 나누는 규칙,
-   코드 버그를 문항으로 내지 않는 이유는 전부 `learning-postcommit.md` 가 갖는다.**
+   코드 버그를 문항으로 내지 않는 이유는 전부 `learning-postcommit.md`·`learning-code-quiz.md`·`learning-intent-check.md` 가 갖는다.**
 
    - 이 스킬에서만 다른 것 : 질문 본문에 **그 항목의 commit hash** 를 적어 `git show <hash>` 로 열어 보게 한다.
      코드 퀴즈 인용 없이 의도 재확인만 나가면 hash 옆에 그 커밋들의 제목·`요약` 란도 적는다(§11 의도 재확인)

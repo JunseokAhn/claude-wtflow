@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. 확인 질문(`--no-ask` 가 없으면 순회 시작 전과 끝난 뒤에 낸다)은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈~§6 유지보수 비용 — 같은 파일의 §10 완료 조건은 계획 단계 몫이라 순회에서 적용하지 않는다), `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)를 읽는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. 확인 질문(`--no-ask` 가 없으면 순회 시작 전과 끝난 뒤에 낸다)은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-code-quiz.md`(§7 코드 퀴즈)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다.**
 
 `/wtflow:plan` 이 만든 plan 의 작업 항목(Step)들을 **사람이 Step마다 끼어들지 않아도** 끝까지 돌린다.
 각 Step = `/wtflow:step <N>` 한 번(구현 → 가벼운 검증 → 로컬 커밋). **작업 항목 하나를 진행하는 규칙은 직접 짜지 않고 `/wtflow:step` 에 위임**한다(구현·분기·테스트·누적 contract 단일화) — 이 스킬은 순회 순서와 멈춤 정책만 갖는다.

@@ -64,7 +64,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 4. **본문 작성** — `issue-convention.md` 의 `## 본문 작성 규칙` 과 `## 본문 템플릿`
 
 5. **사용자 확인 한 번** — `issue-convention.md` 의 `## 확인 절차` → `### 생성`
-   - **본문 미리보기가 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-implementation.md` 의
+   - **본문 미리보기가 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-predict-quiz.md` 의
      §1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 미리보기
 
 6. **생성** — 먼저 `host-adapter.md` 의 `## 판별은 remote 주소 하나로` 로 호스트를 정하고,
@@ -146,7 +146,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 2. **템플릿을 읽는다** — `issue-convention.md` 의 `## 본문 템플릿` 1~2 그대로. 현재 본문이 템플릿과 어긋나 있어도
    **임의로 맞추지 않는다.** 어긋난 섹션은 3의 미리보기에 드러내고 사용자가 정한다
 3. **미리보기 + 확인** — 무엇을 셀지는 `issue-convention.md` 의 `## 확인 절차` → `### 재작성`
-   - **바뀌는 줄이 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-implementation.md` 의
+   - **바뀌는 줄이 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-predict-quiz.md` 의
      §1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 바뀌는 줄 원문과 수치. 셸 출력에만 두면 접혀서 안 보인다
 4. **반영** — `body-rewrite.md` 의 `## 본문은 파일로 넘긴다` · `## WTFLOW_BODY_REWRITE=1 을 빼지 않는다`.
    제목도 바꾸면 `-t "<새 제목>"` 을 함께
