@@ -13,7 +13,7 @@ description: >-
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약), 이슈를 닫았으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 작업이 길어지면 기본 브랜치가 앞서 나가 충돌이 쌓인다. 그걸 **MR 을 열기 전에** 작업 브랜치 쪽에서
 해소해 둔다. `/wtflow:mr` 과 방향이 반대다:
@@ -214,7 +214,10 @@ description: >-
       사실을 알린다
    - **완료 조건은 닫기 판정에 쓰지 않는다** — 켜지도 않고, 남아 있어도 닫는다. 조건을 확인하는 자리는
      `wtflow:step` 이 마지막 작업 항목을 닫는 커밋이다
-   - **닫기만 한다** — 댓글·라벨·마일스톤을 건드리지 않는다
+   - **닫기만 한다** — 댓글·라벨·마일스톤 배정을 건드리지 않는다
+   - **닫았으면 착수 표의 자기 행과 후속 이슈 행을 고쳐 게시한다**(`progress-row-update.md`) — 자기 행은 완료로,
+     이 이슈를 기다리던 후속 행은 대기가 풀린다. 묻지 않는다. 마일스톤 배정·note 가 없으면 건너뛴다.
+     워크트리를 나온 뒤라 마일스톤 식별자는 이슈 조회 응답에서 읽는다
    - 닫기 실패는 머지·정리를 되돌리지 않는다 — 실패 사유와 수동으로 닫을 명령을 보고한다
    - **모델이 스스로 `--close` 를 붙이지 않는다** — 저장소에 따라 이슈를 사람이 직접 닫는 정책이 있다
 

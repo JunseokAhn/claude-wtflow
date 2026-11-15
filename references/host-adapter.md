@@ -67,7 +67,12 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | 이슈 생성 | `gh issue create -t … -l … -F <파일>` | `glab issue create -t … -l … -d "…"` | `tea issue create -t … -l …` |
 | 이슈 본문 쓰기 | `gh issue edit <N> --body-file <파일>` | `glab issue update <N> -d "$(cat <파일>)"` | `tea issue edit <N>` |
 | 이슈 닫기 | `gh issue close <N>` | `glab issue close <N>` | `tea issue close <N>` |
+| 이슈 담당자 지정 — 자기 | `gh issue edit <N> --add-assignee @me` | `glab issue update <N> --assignee <사용자>` — 사용자 이름은 `glab api user` 의 `username`, 미확인 | `tea issues edit <N> --add-assignees <사용자>` — 미확인 |
+| 이슈 담당자 해제 — 남 | `gh issue edit <N> --remove-assignee <계정>` | `glab issue update <N> --unassign` — 미확인 | 미확인 |
+| 이슈 다시 열기 | `gh issue reopen <N>` | `glab issue reopen <N>` | `tea issue reopen <N>` |
+| 이슈 댓글 달기 | `gh issue comment <N> --body-file <파일>` | `glab issue note <N> -m "$(cat <파일>)"` | `tea comment <N> "$(cat <파일>)"` |
 | 라벨 목록 | `gh label list` | `glab label list -R <repo>` | `tea label ls` |
+| 이슈 진행 신호 조회 — 상태·담당자·본문·연결 PR | `gh issue view <N> -R <owner>/<repo> --json state,assignees,body,closedByPullRequestsReferences` | `glab api "projects/<group>%2F<repo>/issues/<N>"` + `…/issues/<N>/related_merge_requests` | `tea issue <N> --output json` — 연결 PR 은 미확인 |
 
 ⚠️ **응답 필드 이름이 다르다 — 명령만 갈아끼우면 깨진다:**
 
@@ -111,6 +116,22 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 
 이슈 조회 응답에서 마일스톤 객체를 꺼낼 때 이 이름으로 읽는다. **`iid` 를 GitHub 응답에서 찾으면
 비어 있고, 그러면 마일스톤이 없는 것으로 잘못 판정한다.**
+
+### 마일스톤 설명 갱신 — 착수 표 게시
+
+**설명은 파일로 넘긴다** — 표·백틱·줄바꿈이 인자에서 깨진다. 식별자는 경로 식별자와 다르다(GitLab 은 글로벌 `id`).
+
+| 호스트 | 설명 갱신 | 마크다운 표 | Mermaid |
+|---|---|---|---|
+| GitLab 그룹 | `glab api --method PUT "groups/<group>/milestones/<id>" -F description=@<파일>` | 렌더 | 렌더 |
+| GitLab 프로젝트 | `glab api --method PUT "projects/<group>%2F<repo>/milestones/<id>" -F description=@<파일>` | 렌더 | 렌더 |
+| GitHub | `gh api --method PATCH repos/<owner>/<repo>/milestones/<number> -F description=@<파일>` | 렌더 | **안 됨** — 코드 블록으로 보임 |
+| Gitea | `PATCH /api/v1/repos/<owner>/<repo>/milestones/<id>` (`description`) | 미확인 | 미확인 |
+
+- **조직 레벨이 없는 호스트는 `repos:` 의 저장소마다 갱신한다** — 같은 제목의 마일스톤이 저장소마다 따로 있다
+- **미확인 칸이 있는 호스트에 게시하면** 게시 뒤 마일스톤 URL 을 주고 표로 보이는지 확인을 청한다.
+  확인되면 이 표의 칸을 고친다
+- GitLab 행의 `-F description=@<파일>` 꼴은 아직 실행해 확인하지 않았다 — 처음 게시할 때 응답의 `description` 을 대조한다
 
 ## 호스트마다 다른 건 명령 이름만이 아니다
 
