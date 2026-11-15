@@ -2,7 +2,7 @@
 #
 # PostToolUse(Bash) — 스킬을 거치지 않은 커밋 뒤 최상단 mirror 를 tip 까지 끌어올린다.
 #
-# mirror 분기(`<accumulator>-<NNN>`) 생성·FF 는 wtflow:commit 절차 안에만 있다. 그런데 "커밋 직전에
+# mirror 분기(`<accumulator>-<NNN>`) 생성·FF 는 wtflow:step 절차 안에만 있다. 그런데 "커밋 직전에
 # 묻지 않는다" 규율은 스킬이 끝난 뒤에도 컨텍스트에 남아, 자연어로 이어간 태스크에서 모델이
 # 스킬 대신 `git commit` 을 직접 쳤다. 커밋만 나고 mirror 가 4커밋 뒤처진 사고가 있었다(#47).
 #
@@ -10,15 +10,15 @@
 # 대신 커밋이 난 뒤 불변식(최상단 mirror = worktree tip)을 이 자리에서 회복한다.
 #
 # 이 훅이 못 하는 것 — **새 Step 판단.** 주제가 바뀌었는지는 명령 문자열로 알 수 없어 늘 최상단
-# mirror 에 붙인다. 새 작업 항목이면 모델이 `/wtflow:commit --step <N>` 으로 커밋해야 한다.
+# mirror 에 붙인다. 새 작업 항목이면 모델이 `/wtflow:next`(번호를 알면 `/wtflow:step <N>`)로 진행해야 한다.
 #
 # 건너뛰는 것
-#   WTFLOW_COMMIT=1   wtflow:commit 이 스스로를 밝힌 커밋. 그 스킬이 계약 4 로 mirror 를 직접
+#   WTFLOW_COMMIT=1   wtflow:step 이 스스로를 밝힌 커밋. 그 스킬이 계약 4 로 mirror 를 직접
 #                     처리하므로, 여기서 먼저 끌어올리면 이전 Step 의 mirror 가 새 Step 커밋을
 #                     삼킨다.
 #   작업 브랜치 밖    메인 체크아웃, accumulator 가 아닌 브랜치(mirror·스쿼시·기본 브랜치).
 #
-# 판정 못 하면 조용히 끝낸다(fail-open). 커밋은 이미 났고, 빠진 FF 는 다음 wtflow:commit 이 잡는다.
+# 판정 못 하면 조용히 끝낸다(fail-open). 커밋은 이미 났고, 빠진 FF 는 다음 wtflow:step 이 잡는다.
 set -u
 
 SENTINEL='WTFLOW_COMMIT=1'
@@ -133,7 +133,7 @@ $(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch
 EOF
 
 if [ -z "$top" ]; then
-  note "작업 브랜치 ${branch} 에 커밋했는데 이 커밋에 닿는 mirror 분기가 없습니다. Step 분기는 /wtflow:commit 이 만듭니다 — 이 작업을 어느 작업 항목으로 둘지 정해 /wtflow:commit 으로 --step <N> 을 주고 커밋하세요."
+  note "작업 브랜치 ${branch} 에 커밋했는데 이 커밋에 닿는 mirror 분기가 없습니다. Step 분기는 /wtflow:step 이 만듭니다 — 다음 작업 항목이면 /wtflow:next 로 진행하세요(그 Step 분기가 이 커밋을 포함해 생깁니다)."
 fi
 
 top_sha=$(git -C "$target" rev-parse "$top" 2>/dev/null) || exit 0
@@ -143,7 +143,7 @@ if [ "$top_sha" = "$head" ]; then          # 이미 tip — 커밋이 안 났거
 fi
 
 err=$(git -C "$target" branch -f "$top" "$head" 2>&1) && {
-  note "스킬을 거치지 않은 커밋이라 mirror ${top} 를 이 커밋으로 전진시켰습니다. 주제가 바뀐 커밋이었다면 이 mirror 가 아니라 새 Step 이어야 합니다 — 그때는 /wtflow:commit --step <N> 으로 다시 잡으세요."
+  note "스킬을 거치지 않은 커밋이라 mirror ${top} 를 이 커밋으로 전진시켰습니다. 주제가 바뀐 커밋이었다면 이 mirror 가 아니라 새 Step 이어야 합니다 — 그때는 /wtflow:next 로 다음 작업 항목을 진행해 새 Step 분기를 잡으세요."
 }
 
 # 다른 워킹트리가 그 mirror 를 체크아웃 중이면 ref 만 옮길 수 없다. 에러가 그 경로를 알려주므로

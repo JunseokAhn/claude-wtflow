@@ -15,7 +15,7 @@ disable-model-invocation: true
 이미 있다 — mirror `-<NNN>` 이 작업 항목 경계를 선언하고 있다.
 
 **원본을 고치지 않는다.** 접은 결과는 `<accumulator>-squash` 라는 **별도 브랜치**로 나가고,
-accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wtflow:commit` 계약 3 의
+accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wtflow:step` 계약 3 의
 `history 재작성 절대 금지` 와 mirror 불변식(`최상단 mirror = worktree tip`)을 건드리지 않는다.
 
 ## 호출

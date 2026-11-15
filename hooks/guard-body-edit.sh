@@ -11,7 +11,7 @@
 # 호출자가 밝히는 것 말고 구별할 방법이 없다. 스킬을 거친 호출인지 아닌지는 명령 형태로
 # 판정할 수 없기 때문이다.
 #
-#   WTFLOW_CHECKBOX_SYNC=1  wtflow:commit 의 체크박스 동기화·wtflow:merge --close 의 작업 항목 켜기. 본문을 다시 쓰는 게 아니라
+#   WTFLOW_CHECKBOX_SYNC=1  wtflow:step 의 체크박스 동기화·wtflow:merge --close 의 작업 항목 켜기. 본문을 다시 쓰는 게 아니라
 #                           `- [ ]` 한 줄을 켜는 것이라 계약을 탈 이유가 없다.
 #   WTFLOW_BODY_REWRITE=1   wtflow:issue·wtflow:mr 의 `## 재작성 모드` 가 계약을 전부 통과한 뒤
 #                           내는 마지막 쓰기. 이게 없으면 훅이 안내하는 경로가 훅 자신에게 막힌다.
@@ -43,7 +43,7 @@ fi
 
 # 예외 — 스킬이 센티넬로 스스로를 밝힌 호출
 case "$cmd" in
-  *"$SENTINEL_CHECKBOX"*) exit 0 ;;      # wtflow:commit 체크박스 동기화
+  *"$SENTINEL_CHECKBOX"*) exit 0 ;;      # wtflow:step 체크박스 동기화
   *"$SENTINEL_REWRITE"*)  exit 0 ;;      # wtflow:issue·wtflow:mr 재작성 모드
 esac
 
@@ -63,6 +63,6 @@ else
   exit 0
 fi
 
-printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s 본문을 스킬 밖에서 고치려 했습니다. 재작성에는 지켜야 할 계약이 있습니다 — 저장소 템플릿 준수, 절·줄 수 변화 미리보기, 사용자 확인. 직접 호출하면 그게 전부 통과됩니다.\\n\\n%s 를 대신 쓰세요.\\n\\n이미 그 재작성 모드를 타고 계약(브리핑 재수집·상한 재검사·사용자 확인)을 전부 통과한 마지막 쓰기라면 prefix 가 빠진 것입니다 — 명령 앞에 %s 를 붙이세요. 계약을 건너뛰고 붙이면 예외가 그대로 우회로가 됩니다.\\n\\n체크박스 동기화(`- [ ]` 한 줄만 켜는 wtflow:commit)라면 %s 를 붙이세요."}}\n' \
+printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s 본문을 스킬 밖에서 고치려 했습니다. 재작성에는 지켜야 할 계약이 있습니다 — 저장소 템플릿 준수, 절·줄 수 변화 미리보기, 사용자 확인. 직접 호출하면 그게 전부 통과됩니다.\\n\\n%s 를 대신 쓰세요.\\n\\n이미 그 재작성 모드를 타고 계약(브리핑 재수집·상한 재검사·사용자 확인)을 전부 통과한 마지막 쓰기라면 prefix 가 빠진 것입니다 — 명령 앞에 %s 를 붙이세요. 계약을 건너뛰고 붙이면 예외가 그대로 우회로가 됩니다.\\n\\n체크박스 동기화(`- [ ]` 한 줄만 켜는 wtflow:step — /wtflow:next 도 그 경로를 탄다)라면 %s 를 붙이세요."}}\n' \
   "$target" "$route" "$SENTINEL_REWRITE" "$SENTINEL_CHECKBOX"
 exit 0

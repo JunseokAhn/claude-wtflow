@@ -25,7 +25,7 @@ disable-model-invocation: true
 | **작업 항목 (진실원)** | 이슈 본문 체크리스트 | plan 출력 + mirror 분기 `<accumulator>-<NNN>` |
 
 - **accumulator 이름이 유일한 입력이다.** `/#` 뒤 정수면 이슈 작업, `/+` 뒤 문자열이면 adhoc.
-  이 해석은 wtflow:commit·progress·auto 도 똑같이 쓴다
+  이 해석은 wtflow:step·progress·auto 도 똑같이 쓴다
 - **다른 건 "작업 항목이 어디 사나" 뿐**이다. Step 분해·mirror·커밋·auto 순회는 두 경우가 완전히 같다
 - `+` 는 "이슈 없음" 마커다. accumulator 를 자동으로 찾을 때 이슈 작업(`#`)과 구분하는 구분자이기도 하다.
   `~`·`^` 는 git refname 금지문자라 못 쓴다
@@ -196,12 +196,17 @@ disable-model-invocation: true
 
     ```
     다음 단계 — 이어서 할 일:
-      /wtflow:auto                  남은 작업을 끝까지
-      /wtflow:auto --no-quiz        정답을 맞히는 질문만 빼고 끝까지
-      /wtflow:auto --no-ask         확인 질문 없이 끝까지
-      /wtflow:auto --step 2         두 번째 작업까지 하고 멈춤
+      /wtflow:step 1                첫 번째 작업 항목만 자동으로 진행
+      /wtflow:next                  다음 작업 항목만 자동으로 진행
+      /wtflow:auto                  모든 작업 항목을 자동으로 진행
+      /wtflow:auto --no-quiz        코드 변경사항, 동작 변경사항 이해 없이 자동으로 진행
+      /wtflow:auto --no-ask         의사결정, 계획 수정, 의도 재확인 없이 자동으로 진행
+      /wtflow:auto --step 2         두 번째 작업 항목까지 자동으로 진행
       /wtflow:auto --manual 3       세 번째 작업의 핵심 코드는 직접 짜고 나머지는 맡김
     ```
+
+    - **`step` 줄의 번호는 남은 작업 중 첫째다** — 재플랜이면 그만큼 올려 적는다(`/wtflow:step 3` →
+      「세 번째 작업 항목만 자동으로 진행」)
 
     - **`--manual` 줄은 직접 작성 후보(`✍`)가 있을 때만 낸다** — 번호는 후보 Step 이고, 여럿이면
       쉼표로 잇는다(`--manual 2,3` → 「두 번째·세 번째 작업의 핵심 코드는 직접 짜고 나머지는 맡김」).
@@ -210,7 +215,7 @@ disable-model-invocation: true
     - **한 줄에 명령 하나.** 설명을 다음 줄로 내리지 않는다 — preview 폭(46자)에 맞춘 줄바꿈을
       여기 옮겨 오면 터미널에서 명령과 설명이 갈라져 보인다
     - `--step` 줄의 번호는 **남은 작업 중 두 번째**다 — 재플랜이면 그만큼 올려 적고(`--step 4` →
-      「네 번째 작업까지 하고 멈춤」), 남은 작업이 하나뿐이면 이 줄을 뺀다
+      「네 번째 작업 항목까지 자동으로 진행」), 남은 작업이 하나뿐이면 이 줄을 뺀다
 
 ## 결정·중단 트리거
 
@@ -262,9 +267,9 @@ disable-model-invocation: true
 
 | Step | 설명 | 권장 호출 |
 |------|------|-----------|
-| 1 | <한 줄 요약> | `/wtflow:commit "<커밋 메시지>" --step 1` |
-| 2 ❓ | ... | `/wtflow:commit "..." --step 2` |
-| 3 ✍ | ... | `/wtflow:commit "..." --step 3` |
+| 1 | <한 줄 요약> | `/wtflow:step 1` |
+| 2 ❓ | ... | `/wtflow:step 2` |
+| 3 ✍ | ... | `/wtflow:step 3` |
 
 **Step 표에 파일 목록 열을 두지 않는다** — 파일 경로는 표 앞의 설계 개요 흐름이 이미 냈다.
 표에 다시 실으면 같은 경로가 두 번 나온다. Step 마다 손댈 자리는 그 Step 을 시작할 때 낸다.
@@ -324,7 +329,7 @@ Step 번호 뒤에 `❓`** 를 붙인다. 표 아래 한 줄로 무엇을 물을
 - `/wtflow:auto` 순회에서 `❓` 를 어떻게 다루는지는 **그 스킬이 정한다**(기본은 순회 시작 전에 모아 물음,
   `--no-ask` 면 순회 뒤로 모아 냄). 여기서 단정하지 않는다
 - 표시는 plan 출력·대화 전용이다. **작업 문서의 `작업 항목` 체크리스트엔 넣지 않는다**
-  (`--done` 이 켜는 줄의 형태가 깨진다)
+  (`wtflow:step` 이 켜는 줄의 형태가 깨진다)
 
 ### 직접 작성 후보 표시
 
@@ -353,28 +358,28 @@ Step 번호 뒤에 `❓`** 를 붙인다. 표 아래 한 줄로 무엇을 물을
 `Na`(1a·1b…)로 쪼개 적는다. 같은 Step 에 커밋을 누적하라는 뜻 — 새 Step 이 아니다.
 
 ```
-| 2 | 토큰 자동 갱신 도입 | /wtflow:commit "..." --step 2 |
-    └ 2a (리팩터) 만료 체크 분리   → /wtflow:commit "refactor(auth): ..." --step 2
-    └ 2b (기능) 자동 갱신 로직     → /wtflow:commit "feat(auth): ..." --step 2
+| 2 | 토큰 자동 갱신 도입 | /wtflow:step 2 |
+    └ 2a (리팩터) 만료 체크 분리   → 커밋 "refactor(auth): ..."
+    └ 2b (기능) 자동 갱신 로직     → 커밋 "feat(auth): ..."
 ```
 
 - **물어서 고른 분할은 뭉개지 않는다**(§9 커밋 경계). 구현 중 더 잘게 쪼개는 건
   그대로 진행하고, **고른 분할을 한 커밋으로 합칠 때만** 되묻는다
 - 안 고른 Step 은 구속이 없다. 구속되는 것은 **경계**지 커밋 메시지·순서의 세부가 아니다
-- 하위 태스크가 새 Step 처럼 보여도 **Step 번호는 작업 항목에 고정**(2a·2b 모두 `--step 2`, mirror `-002`)
+- 하위 태스크가 새 Step 처럼 보여도 **Step 번호는 작업 항목에 고정**(2a·2b 모두 Step 2, mirror `-002`)
 - 작은 Step 은 하위 태스크를 적지 않는다 — noise
-- **`Na` 는 plan 출력·커밋 메시지 전용** — 이슈 본문 체크리스트엔 Step(N)만 (체크는 `--done` 이 Step 단위로)
+- **`Na` 는 plan 출력·커밋 메시지 전용** — 이슈 본문 체크리스트엔 Step(N)만 (체크는 `wtflow:step` 이 Step 단위로)
 
 복잡한 plan/일반 작업 분해가 필요하면 워크트리 무관한 일반 작업 분해 도구를 별도로 쓴다
 
 ## Step 매핑과 이후 흐름
 
 - **Step 번호 = 작업 항목 번호**, mirror 는 `<accumulator>-00N`. 커밋 누적·멈추는 자리는
-  `worktree-discipline.md` 가, 커밋 절차는 `/wtflow:commit` 계약이 갖는다
-- **plan 의 Step 매핑이 곧 체크박스 순서다** — Step 을 항목 번호에 정확히 고정할 것. 어긋나면 `--done` 이
+  `worktree-discipline.md` 가, 커밋 절차는 `/wtflow:step` 계약이 갖는다
+- **plan 의 Step 매핑이 곧 체크박스 순서다** — Step 을 항목 번호에 정확히 고정할 것. 어긋나면 `wtflow:step` 이
   엉뚱한 줄을 켠다
 - plan 은 자주 틀린다 — 진행 중 자연어로 재조정 가능. 그 시점부터 Step 번호만 일관되게 유지하고,
-  다음 `/wtflow:commit` 호출에 새 Step 번호를 직접 지정한다
+  다음 `/wtflow:step` 호출에 새 Step 번호를 직접 지정한다
 
 ## 비고
 
