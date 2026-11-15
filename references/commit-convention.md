@@ -3,7 +3,7 @@
 > **이 문서는 기본값이다 — 맨 아래 순위다.** 저장소나 사용자 쪽에 같은 항목을 정해둔 것이
 > 있으면 그쪽이 우선한다. 어디를 보고 무엇이 우선하는지는 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`.
 
-커밋 메시지를 짓는 `commit`·`auto` 가 시작 전에 읽는다.
+커밋 메시지를 짓는 `step`·`auto` 가 시작 전에 읽는다.
 
 브랜치 이름·Step 모델·note 종류은 이 문서에 없다. `worktree-discipline.md` 를 본다.
 

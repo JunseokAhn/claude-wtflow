@@ -2,7 +2,7 @@
 
 이미 올라간 **이슈 본문·MR 본문을 다시 쓰는 호출**에 걸리는 규칙. 훅(`hooks/guard-body-edit.sh`)과
 짝이라 저장소 컨벤션이 덮지 않는다 — `convention-precedence.md` 의 대상이 아니다.
-**`issue`·`mr`·`commit` 이 본문을 쓰기 전에 읽는다.**
+**`issue`·`mr`·`step` 이 본문을 쓰기 전에 읽는다.**
 
 무엇을 세어 미리보기에 낼지는 컨벤션 몫이다 — 이슈는 `issue-convention.md` 의
 `## 확인 절차`, MR 은 `pr-convention.md` 의 `## 셀 수 있는 상한` 을 본다.

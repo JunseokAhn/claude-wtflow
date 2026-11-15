@@ -1,7 +1,7 @@
 # 워크트리 작업 규율
 
 wtflow 스킬이 공유하는 규율. 브랜치 이름, Step 모델, note 종류을 담는다.
-**`plan`·`commit`·`auto`·`progress`·`merge` 가 시작 전에 읽는다.**
+**`plan`·`step`·`next`·`auto`·`progress`·`merge` 가 시작 전에 읽는다.**
 
 커밋 메시지 형식은 이 문서에 없다. `commit-convention.md` 를 본다.
 
