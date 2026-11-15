@@ -20,6 +20,7 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
   /wtflow:issue      3~5개의 작업항목을 포함한 이슈를 생성
   /wtflow:plan -N    이슈번호를 받아 작업계획 수립
   /wtflow:step N     N번째 작업 항목 하나를 구현·검증·커밋
+  /wtflow:next       남은 첫 작업 항목 하나를 구현·검증·커밋
   /wtflow:auto       작업계획을 태스크단위로 전부 실행 및 단위별 커밋
 
   /wtflow:progress   진행 현황 표 출력
