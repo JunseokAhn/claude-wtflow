@@ -173,11 +173,11 @@ disable-model-invocation: true
     ```
     다음 단계 — 이어서 할 일:
       /wtflow:step 1                첫 번째 작업 항목만 자동으로 진행
-      /wtflow:next                  남은 첫 작업 항목만 자동으로 진행
-      /wtflow:auto                  남은 작업을 끝까지
+      /wtflow:next                  다음 작업 항목만 자동으로 진행
+      /wtflow:auto                  모든 작업 항목을 자동으로 진행
       /wtflow:auto --no-quiz        코드 변경사항, 동작 변경사항 이해 없이 자동으로 진행
       /wtflow:auto --no-ask         의사결정, 계획 수정, 의도 재확인 없이 자동으로 진행
-      /wtflow:auto --step 2         두 번째 작업 항목까지만 자동으로 진행
+      /wtflow:auto --step 2         두 번째 작업 항목까지 자동으로 진행
       /wtflow:auto --manual 3       세 번째 작업의 핵심 코드는 직접 짜고 나머지는 맡김
     ```
 
@@ -191,7 +191,7 @@ disable-model-invocation: true
     - **한 줄에 명령 하나.** 설명을 다음 줄로 내리지 않는다 — preview 폭(46자)에 맞춘 줄바꿈을
       여기 옮겨 오면 터미널에서 명령과 설명이 갈라져 보인다
     - `--step` 줄의 번호는 **남은 작업 중 두 번째**다 — 재플랜이면 그만큼 올려 적고(`--step 4` →
-      「네 번째 작업 항목까지만 자동으로 진행」), 남은 작업이 하나뿐이면 이 줄을 뺀다
+      「네 번째 작업 항목까지 자동으로 진행」), 남은 작업이 하나뿐이면 이 줄을 뺀다
 
 ## 결정·중단 트리거
 
