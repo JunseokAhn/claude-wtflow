@@ -9,7 +9,7 @@ disable-model-invocation: false
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈~§6 유지보수 비용·§10 완료 조건), `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)를 읽는다. `learning-direction.md`(§8 진행 방향·§9 커밋 경계)는 이슈·계획 단계 몫이라 읽지 않는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. **조건부로만 읽는 것** — `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈), `--manual` 이면 `learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할), 마지막 작업 항목을 닫는 커밋이면(`## 마지막 작업 항목 판정`) `learning-done-criteria.md`(§10 완료 조건). 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 ## 호출
 
@@ -17,7 +17,7 @@ disable-model-invocation: false
 
 - `<번호>` (필수): 진행할 **작업 항목 번호** = Step N = mirror 분기 `<mirror base>-<NNN>` 식별자(wtflow:plan plan 의 Step N = 작업 항목 N). 그 항목 **하나만** 구현·검증·커밋하고 멈춘다(`/wtflow:auto` 의 `--step` 은 「그 Step 까지」라 뜻이 다르다). 기존 Step 이면 mirror 를 전진, 신규면 생성한다
   - 커밋 제목은 받지 않는다 — 태스크마다 실제 변경에 맞춰 `commit-convention.md` 의 `## Subject` 로 짓는다(작업 항목 제목을 그대로 베끼지 않는다)
-- `--manual`: 이 항목의 **핵심 코드는 개발자가 직접 작성**한다(§2 사용자 작성). 구현 단계에서 멈춰 쓸 자리·쓰는 방법·완료 신호를 안내하고, 완료 신호를 받으면 리뷰한 뒤 검증·커밋으로 잇는다(안내 블록·입력별 처리는 §2 사용자 작성 `### 직접 작성 Step 에서는` — 여기 사본을 두지 않는다). **이 플래그가 직접 작성을 켜는 유일한 방법이다**. `--defer-ask` 와 함께 와도 멈춘다 — 확인 질문이 아니라 개발자가 직접 요청한 멈춤이다
+- `--manual`: 이 항목의 **핵심 코드는 개발자가 직접 작성**한다(§2 사용자 작성). 구현 단계에서 멈춰 쓸 자리·쓰는 방법·완료 신호를 안내하고, 완료 신호를 받으면 리뷰한 뒤 검증·커밋으로 잇는다(안내 블록·입력별 처리는 §2 사용자 작성 `### 직접 작성 Step 에서는`). **이 플래그가 직접 작성을 켜는 유일한 방법이다**. `--defer-ask` 와 함께 와도 멈춘다 — 확인 질문이 아니라 개발자가 직접 요청한 멈춤이다
 - `-a <accumulator>`: 워크트리 브랜치 (예 `refactor/#30-metric-history-pg-migration`, 이슈 없는 작업이면 `refactor/+metric-history-pg-migration`). 미지정 시 자동 탐지:
   ```
   git branch --list '*/[#+]*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
@@ -140,14 +140,14 @@ disable-model-invocation: false
    | §6 유지보수 비용 보고 | 3줄 |
 
    변경 파일 stat 은 이 셈에서 뺀다 — 줄 수가 변경 크기에서 나온다.
-   왜 그렇게 커밋했는지는 요약이 아니라 **커밋 본문**이 갖는다 — 여기 옮겨 적지 않는다.
+   왜 그렇게 커밋했는지는 요약이 아니라 **커밋 본문**이 갖는다.
 
 8. **진행 현황 자동 출력** — 요약 직후 `/wtflow:progress --quiet` 1회 호출해 갱신된 Step 표를 덧붙인다. progress 가 표를 못 내도 **커밋은 이미 완료** — 막지 않고 종료
 
 9. **작업 항목을 닫을 때 확인 질문 (소재나 동작 변화가 있을 때만)** — **닫는 커밋에서만 연다.** 닫기 전 커밋은 묻지 않고 지나간다 — 정상 경로라 요약에도 적지 않는다. 닫는 커밋·묻는 범위의 정의는 `learning-postcommit.md` 의 `## 언제`. 번호는 뒤지만 **실행은 계약 4 mirror 전진 직후, 계약 6 체크박스 동기화보다 앞이다.** 커밋이 있어야 사용자가 `git show` 로 코드를 놓고 답할 수 있고, 「의도와 다르다」 면 그 항목을 닫지 않아야 해서다. 절차는 §7 코드 퀴즈·§11 의도 재확인
 
    **소재를 거르는 기준, 형식, 두 절을 진행 여부와 한 호출에 담는 규칙, 넘칠 때 창을 나누는 규칙,
-   코드 버그를 문항으로 내지 않는 이유는 전부 `learning-postcommit.md` 가 갖는다. 여기 사본을 두지 않는다.**
+   코드 버그를 문항으로 내지 않는 이유는 전부 `learning-postcommit.md`·`learning-code-quiz.md`·`learning-intent-check.md` 가 갖는다.**
 
    - 이 스킬에서만 다른 것 : 질문 본문에 **그 항목의 commit hash** 를 적어 `git show <hash>` 로 열어 보게 한다.
      코드 퀴즈 인용 없이 의도 재확인만 나가면 hash 옆에 그 커밋들의 제목·`요약` 란도 적는다(§11 의도 재확인)
@@ -161,8 +161,7 @@ disable-model-invocation: false
    - **`--defer-ask` 면 묻지 않는다** — 멈추지 않고 계약 6·7·8 로 바로 간다. 요약(계약 7)에
      `미룬 질문 : 코드 퀴즈 소재 <있음·없음> · 동작 <바뀜·그대로>` 한 줄을 남긴다 — 순회 끝에 `/wtflow:auto` 가
      이 줄을 모아 묻는다(`learning-postcommit.md` 의 `## 순회가 끝난 뒤 모아 묻는다`)
-   - **인용이 있으면 분량과 상관없이 알림 재개로 묻는다**(§1 예측 퀴즈 `### 어디에 두나`) — `sleep 1` 을
-     백그라운드로 걸고, 인용과 commit hash 를 턴 끝 응답으로 낸 뒤, 알림으로 시작된 턴에서 질문을 띄운다.
+   - **인용이 있으면 분량과 상관없이 알림 재개로 묻는다**(§1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 인용과 commit hash.
      **계약 6·7·8 은 답을 받은 뒤에** 잇는다 — 요약이 인용 뒤에 붙으면 턴 끝 응답이 인용이 아니게 된다
    - **`--no-quiz` 면 코드 퀴즈를 소재 없음으로 본다** — 의도 재확인만 남는다
    - **소재도 동작 변화도 없으면** 그 항목 몫의 문항 없이 진행 여부·다음 Step `❓` 만 낸다 — 그 사실을 요약(계약 7)에 한 줄로 적는다
@@ -206,7 +205,7 @@ disable-model-invocation: false
 (`commit-convention.md` 의 `### 분량과 문체`·`### 제목이 diff 와 맞나`, `writing-style.md`,
 `convention-precedence.md`).
 
-- **여기에 검사 항목을 적지 않는다.** 컨벤션이 갖는다 — 사본을 두면 둘이 갈라진다
+- **검사 항목은 컨벤션이 갖는다**
 - **컨벤션에 문체 항목이 없는 저장소는 이 단계를 건너뛴다.** 없는 규칙을 만들어 검사하지 않는다
 - **줄 수 상한 초과는 Step 을 넓게 잡았다는 신호다**(계약 3). 이 판정만은 컨벤션이 아니라
   Step 모델 소관이라 저장소가 컨벤션을 덮어도 남는다

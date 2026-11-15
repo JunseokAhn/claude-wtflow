@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈·§4 트레이드오프·§5 이해 퀴즈 — 어느 Step 을 착수 전에 멈출지, 그리고 §10 완료 조건 — 계획 단계에서 1회 묻는다), `learning-direction.md`(§9 커밋 경계·§12 결정 질문)를 읽는다. 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법)와 `practice-survey.md`(관례 조사 절차)를 읽는다. `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)는 커밋 때 쓰는 것이라 읽지 않는다. **조건부로만 읽는 것 셋** — 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프·§5 이해 퀴즈) — 어느 Step 을 착수 전에 멈출지, `learning-commit-boundary.md`(§9 커밋 경계)를 읽는다. 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법)와 `practice-survey.md`(관례 조사 절차)를 읽는다 — 「plan만 간단히」 면 읽지 않는다. **조건부로만 읽는 것** — 설계 개요에 `관례 없음`·`관례 충돌` 이 나오면 `learning-decision.md`(§12 결정 질문)·`learning-direction.md`(고르는 자리 구분), 동작이 바뀌는 이슈거나 이슈 본문에 `## 완료 조건` 이 이미 있으면 `learning-done-criteria.md`(§10 완료 조건), 동작이 바뀌는 코드를 짜는 Step 이 있으면 `learning-user-writes.md`(§2 사용자 작성 — `✍` 후보), 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
 
 ## 작업 문서
 
@@ -184,7 +184,7 @@ disable-model-invocation: true
 
    - **이슈 본문을 쓰는 경로는 `/wtflow:issue --rewrite <N>` 하나다**(`body-rewrite.md`).
      `gh`·`glab` 수정 명령을 직접 부르지 않는다
-   - 형식·보기 만드는 법·거르는 검사는 전부 §10 완료 조건이 갖는다. **여기 사본을 두지 않는다**
+   - 형식·보기 만드는 법·거르는 검사는 전부 §10 완료 조건이 갖는다
    - 건너뛰는 자리(동작이 안 바뀌는 이슈 등)에 걸리면 묻지 않고 **건너뛴 사실을 한 줄로 적는다** —
      그런 이슈에는 `## 완료 조건` 섹션을 만들지 않는다
    - **재플랜에서는 이미 있는 조건을 다시 본다**(`plan-replan.md`) — 새로 고르지 않는다
@@ -279,7 +279,7 @@ disable-model-invocation: true
 **이번 작업으로 코드가 어떻게 바뀔지를 요청 흐름 화살표로 보이고, 방식이 갈리는 자리는 갈래로 보여 고르게 한다.**
 Step 표보다 먼저 낸다(절차 3). **구역·그리는 법·기호·갈래는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`
 의 `## 구역`·`## 그리는 법`·`### plan — 갈래를 보이고 고르게 한다` 가 갖는다** — `wtflow:briefing` 의 최종 설계 개요와
-같은 구역·같은 화살표를 써야 해서 한 곳에 둔다. 여기 사본을 두지 않는다.
+같은 구역·같은 화살표를 써야 해서 한 곳에 둔다.
 
 - **흐름 줄 끝에는 `관례 없음`·`관례 충돌`(갈래)·`따르지 않음` 만 판정을 붙인다** — 찾는 법·판정 기준은
   `practice-survey.md` 가 갖는다. plan 의 조사 범위는 **이 이슈가 건드리는 코드 주변**이다
@@ -324,7 +324,7 @@ Step 번호 뒤에 `❓`** 를 붙인다. 표 아래 한 줄로 무엇을 물을
   직전에 ①② 에 걸리면 묻지 않고, **건너뛴 사실과 걸린 검사를 한 줄로 적는다**.
   ③④⑤ 는 반대다 — 묻되 인용을 채워서 낸다
 - **질문 형식은 `learning-protocol.md` 의 `## 확인 질문은 전부 AskUserQuestion 으로 낸다` 가 정한다**
-  — `(추천)` 을 붙이는 절과 안 붙이는 절, 3문항 상한, 판단 자료를 두는 자리까지 전부. 여기 사본을 두지 않는다
+  — `(추천)` 을 붙이는 절과 안 붙이는 절, 3문항 상한, 판단 자료를 두는 자리까지 전부
 - 사용자가 "급해" / "그냥 해줘" 라고 하면 `❓` 를 걷고 평소대로 민다 — 되묻지 않는다
 - `/wtflow:auto` 순회에서 `❓` 를 어떻게 다루는지는 **그 스킬이 정한다**(기본은 순회 시작 전에 모아 물음,
   `--no-ask` 면 순회 뒤로 모아 냄). 여기서 단정하지 않는다

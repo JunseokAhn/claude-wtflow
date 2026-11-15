@@ -1,7 +1,7 @@
 # 이슈 호스트 어댑터
 
 이슈를 읽고 쓰는 스킬이 공유하는 규칙. **어느 호스트인지 판별하는 자리를 여기 하나로 둔다.**
-**`issue`·`plan`·`progress`·`commit`·`milestone`·`briefing` 이 시작 전에 읽는다. `merge` 는 `--close` 를 받았을 때만 읽는다.**
+**`issue`·`plan`·`progress`·`step`·`next`·`milestone`·`briefing` 이 시작 전에 읽는다. `merge` 는 `--close` 를 받았을 때만 읽는다.**
 
 브랜치 이름·Step 모델·note 종류은 `worktree-discipline.md`, 커밋 메시지 형식은
 `commit-convention.md` 를 본다.
@@ -86,7 +86,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 없는 이름을 주면 쓸 수 있는 필드 목록과 함께 에러를 낸다.
 
 ⚠️ **본문 쓰기는 어느 호스트든 계약 대상이다** — 정당한 경로·환경변수·파일 경유는
-`body-rewrite.md` 가 갖는다. **여기 사본을 두지 않는다.**
+`body-rewrite.md` 가 갖는다.
 
 - 표에 없는 하는 일(마일스톤 등)은 `## CLI 로 안 되는 것은 API 로 내려간다` 로 간다
 

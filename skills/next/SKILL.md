@@ -12,7 +12,7 @@ disable-model-invocation: false
 **시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다.**
 
 이 스킬이 하는 일은 **번호 하나를 고르는 것뿐**이다. 고른 번호로 `/wtflow:step <N>` 을 부르고,
-구현·검증·커밋·멈춤은 전부 그 스킬의 계약을 따른다 — 여기 사본을 두지 않는다.
+구현·검증·커밋·멈춤은 전부 그 스킬의 계약을 따른다.
 
 ## 호출
 

@@ -124,7 +124,7 @@ disable-model-invocation: true
 - 스크립트 본체는 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-clean` 이다. 로직을 이 스킬에 옮겨 적지 않는다
   — 옵션이 늘거나 바뀌면 스크립트 하나만 고치면 되게 둔다
 - **PATH 에 없다 — 전체 경로로 부른다.** 스크립트는 `bin/` 이 아니라 `scripts/` 에 있다. 최상위
-  `bin/` 이 있는 플러그인은 Claude 앱의 마켓플레이스 동기화가 받지 않기 때문이다(#53). 그래서
+  `bin/` 이 있는 플러그인은 Claude 앱의 마켓플레이스 동기화가 받지 않기 때문이다. 그래서
   PATH 에 자동으로 오르지 않고, 이 스킬도 사용자 터미널도 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-clean`
   으로 부른다. 본문의 `wtflow-clean` 은 이 스크립트의 이름이다
 - 정리 후 남은 워크트리 목록은 `git worktree list` 로 확인한다
