@@ -13,7 +13,7 @@ description: >-
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약), 이슈를 닫았으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 작업이 길어지면 기본 브랜치가 앞서 나가 충돌이 쌓인다. 그걸 **MR 을 열기 전에** 작업 브랜치 쪽에서
 해소해 둔다. `/wtflow:mr` 과 방향이 반대다:
@@ -110,7 +110,7 @@ description: >-
    깨지면 커밋하지 않고 보고한다
 5. **push 하지 않는다.** origin 반영·MR 은 `/wtflow:mr` 몫이다
 6. **mirror 를 건드리지 않는다.** 이 머지 커밋은 accumulator 에만 쌓인다 — Step 에 속한 작업이 아니므로
-   mirror 를 새로 만들지 않는다. 다만 accumulator tip 이 앞서므로, 다음 `/wtflow:commit` 이
+   mirror 를 새로 만들지 않는다. 다만 accumulator tip 이 앞서므로, 다음 `/wtflow:step` 이
    최상단 mirror 를 FF 로 끌어올린다
 
 7. **기준이 갈리면 조용히 고르지 않고 묻는다.** 계약 2 의 관계 판정이 "그 외"(로컬이 앞서거나
@@ -207,14 +207,17 @@ description: >-
       - **git log** : 그 항목의 Step 커밋이 기본 브랜치에 들어갔다 — 계약 8 에서 읽은 mirror
         `-<NNN>` 의 번호, 또는 `git log '<기본브랜치>'` 에서 그 항목을 구현한 커밋
       - **세션 맥락** : 이 세션에서 그 항목을 구현해 커밋한 기록
-   3. **끝난 줄만 켠다** — `wtflow:commit` 의 체크박스 동기화와 같은 경로다. 호출마다 `- [ ]` 한 줄만
+   3. **끝난 줄만 켠다** — `wtflow:step` 의 체크박스 동기화와 같은 경로다. 호출마다 `- [ ]` 한 줄만
       `- [x]` 로 바꾸고, 앞에 `WTFLOW_CHECKBOX_SYNC=1` 을 붙인다(`body-rewrite.md`).
       근거를 못 찾은 줄은 **추측해서 켜지 않는다**
    4. **`작업 항목` 이 전부 `- [x]` 면 닫는다.** 하나라도 남으면 닫지 않고 그 줄과 근거를 못 찾았다는
       사실을 알린다
    - **완료 조건은 닫기 판정에 쓰지 않는다** — 켜지도 않고, 남아 있어도 닫는다. 조건을 확인하는 자리는
-     `wtflow:commit` 이 마지막 작업 항목을 닫는 커밋이다
-   - **닫기만 한다** — 댓글·라벨·마일스톤을 건드리지 않는다
+     `wtflow:step` 이 마지막 작업 항목을 닫는 커밋이다
+   - **닫기만 한다** — 댓글·라벨·마일스톤 배정을 건드리지 않는다
+   - **닫았으면 착수 표의 자기 행과 후속 이슈 행을 고쳐 게시한다**(`progress-row-update.md`) — 자기 행은 완료로,
+     이 이슈를 기다리던 후속 행은 대기가 풀린다. 묻지 않는다. 마일스톤 배정·note 가 없으면 건너뛴다.
+     워크트리를 나온 뒤라 마일스톤 식별자는 이슈 조회 응답에서 읽는다
    - 닫기 실패는 머지·정리를 되돌리지 않는다 — 실패 사유와 수동으로 닫을 명령을 보고한다
    - **모델이 스스로 `--close` 를 붙이지 않는다** — 저장소에 따라 이슈를 사람이 직접 닫는 정책이 있다
 

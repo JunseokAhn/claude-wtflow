@@ -15,7 +15,7 @@ disable-model-invocation: true
 이미 있다 — mirror `-<NNN>` 이 작업 항목 경계를 선언하고 있다.
 
 **원본을 고치지 않는다.** 접은 결과는 `<accumulator>-squash` 라는 **별도 브랜치**로 나가고,
-accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wtflow:commit` 계약 3 의
+accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wtflow:step` 계약 3 의
 `history 재작성 절대 금지` 와 mirror 불변식(`최상단 mirror = worktree tip`)을 건드리지 않는다.
 
 ## 호출
@@ -91,7 +91,7 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
 
 5. **스쿼시 브랜치는 accumulator 당 하나** — `<accumulator>-squash`. 이미 있으면 **덮어쓴다**.
    - 이름 규칙과 `-squash-2` 를 만들면 안 되는 이유는 `worktree-discipline.md` 의
-     `## 브랜치 이름 규칙 (세 종류, 역할이 다르다)` 가 갖는다. **여기 사본을 두지 않는다**
+     `## 브랜치 이름 규칙 (세 종류, 역할이 다르다)` 가 갖는다
    - 덮어쓰기 전에 기존 스쿼시 브랜치가 어디를 가리켰는지 계약 9 요약에 적는다
    - **덮어쓰기는 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-move-branch "<accumulator>-squash" <접은 마지막 커밋>` 으로 한다.**
      `git branch -f` 는 그 브랜치를 다른 워킹트리가 체크아웃 중이면 거부하는데(리뷰하려고 열어 두는

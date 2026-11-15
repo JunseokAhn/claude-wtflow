@@ -1,33 +1,29 @@
 ---
-name: commit
-description: 워크트리 작업단위 로컬 커밋 + accumulator-Step 분기. 인자 --step/--done/--push/--no-test/--no-quiz. 한 Step 구현+검증 완료 시 "커밋할까요?" 묻지 말고 모델이 자율 호출(커밋·미러 후 멈춤, 마지막 작업 항목을 닫으면 브리핑·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto.
-allowed-tools: Bash(git *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Read, Edit, AskUserQuestion
+name: step
+description: 작업 항목 하나(Step N)를 구현→검증→로컬 커밋하고 멈춘다 + accumulator-Step 분기·체크박스 동기화. 인자 <N>/--manual/--push/--no-test/--no-quiz. "N번 작업 진행/이 항목 마무리해서 커밋" 요청과, 대화 중 한 작업 항목을 다 짰을 때 "커밋할까요?" 묻지 말고 모델이 자율 호출(마지막 작업 항목을 닫으면 브리핑·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto 가 이 스킬을 반복 호출한다.
+allowed-tools: Bash(git *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
 disable-model-invocation: false
 ---
 
-# /wtflow:commit — 워크트리 작업단위 처리
+# /wtflow:step — 작업 항목 하나를 끝까지
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈~§6 유지보수 비용·§10 완료 조건), `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)를 읽는다. `learning-direction.md`(§8 진행 방향·§9 커밋 경계)는 이슈·계획 단계 몫이라 읽지 않는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. **조건부로만 읽는 것** — `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈), `--manual` 이면 `learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할), 마지막 작업 항목을 닫는 커밋이면(`## 마지막 작업 항목 판정`) `learning-done-criteria.md`(§10 완료 조건). 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 ## 호출
 
-`/wtflow:commit <작업 설명> [--step <번호>] [-a <accumulator>] [-n|--new-topic] [-s|--same-topic] [--done] [--no-test] [--no-quiz] [--defer-ask] [--push]`
+`/wtflow:step <번호> [--manual] [-a <accumulator>] [--no-test] [--no-quiz] [--defer-ask] [--push]`
 
-- `<작업 설명>` (필수): 한 줄 제목. commit subject + 본문에 사용 (언어는 `commit-convention.md` 의 `## Subject` 를 따른다)
-- `--step <번호>`: **그 Step 하나만** 커밋한다(`/wtflow:auto` 의 `--step` 은 「그 Step 까지」라 뜻이 다르다). 작업단위(주제) 번호 = mirror 분기 `<mirror base>-<NNN>` 식별자. **작업 항목 번호와 일치**(wtflow:plan plan 의 Step N = 작업 항목 N). 명시 시 그 Step 사용(기존이면 전진, 신규면 생성). 미지정 시 아래 "주제 판단"으로 자동 결정
-- `-n` / `--new-topic`: 이번 커밋부터 새 주제 — 새 분기(`기존 최고 Step + 1`) 강제
-- `-s` / `--same-topic`: 현재(최고 Step) 분기에 누적 강제
-- `-a <accumulator>`: 워크트리 브랜치 (예 `refactor/#30-metric-history-pg-migration`, 이슈 없는 작업이면 `refactor/+metric-history-pg-migration`). 미지정 시 자동 탐지:
-  ```
-  git branch --list '*/[#+]*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
-  ```
-  중 현재 HEAD 와 ancestry 를 공유하는 것(`-<NNN>` 은 mirror, `-squash` 는 스쿼시 브랜치라 제외)
-- `--done`: 이번 커밋으로 **현재 Step(작업 항목)가 완료**됨을 명시 → 이슈 본문 체크박스 체크(`## 작업 항목 체크박스 동기화`). 주제 전환 없이 끝나는 마지막 Step, 또는 단일 커밋으로 끝나는 Step 에 사용. **체크박스는 이슈 작업 전용** — 이슈 없는 작업엔 켤 체크박스가 없어 무시된다. 작업 항목을 닫는 신호(계약 9)로는 두 경우 다 쓴다
+- `<번호>` (필수): 진행할 **작업 항목 번호** = Step N = mirror 분기 `<mirror base>-<NNN>` 식별자(wtflow:plan plan 의 Step N = 작업 항목 N). 그 항목 **하나만** 구현·검증·커밋하고 멈춘다(`/wtflow:auto` 의 `--step` 은 「그 Step 까지」라 뜻이 다르다). 기존 Step 이면 mirror 를 전진, 신규면 생성한다
+  - 커밋 제목은 받지 않는다 — 태스크마다 실제 변경에 맞춰 `commit-convention.md` 의 `## Subject` 로 짓는다(작업 항목 제목을 그대로 베끼지 않는다)
+- `--manual`: 이 항목의 **핵심 코드는 개발자가 직접 작성**한다(§2 사용자 작성). 구현 단계에서 멈춰 쓸 자리·쓰는 방법·완료 신호를 안내하고, 완료 신호를 받으면 리뷰한 뒤 검증·커밋으로 잇는다(안내 블록·입력별 처리는 §2 사용자 작성 `### 직접 작성 Step 에서는`). **이 플래그가 직접 작성을 켜는 유일한 방법이다**. `--defer-ask` 와 함께 와도 멈춘다 — 확인 질문이 아니라 개발자가 직접 요청한 멈춤이다
+- `-a <accumulator>`: 워크트리 브랜치 (예 `refactor/#30-metric-history-pg-migration`, 이슈 없는 작업이면 `refactor/+metric-history-pg-migration`). 미지정 시 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지)
 - `--no-test`: 테스트 단계 생략
 - `--no-quiz`: 퀴즈(코드 퀴즈·예측 퀴즈·이해 퀴즈)만 생략 — 의도 재확인·트레이드오프 질문은 그대로 낸다(계약 9)
-- `--defer-ask`: 작업 항목을 닫아도 묻지 않고, 그 항목의 코드 퀴즈 소재·동작 변화를 요약에 한 줄로 남긴다(계약 9). **`/wtflow:auto` 가 넘기는 인자다** — 순회가 끝난 뒤 그 스킬이 모아 묻는다. 사용자 요청으로 직접 붙이지 않는다
+- `--defer-ask`: **`/wtflow:auto` 가 순회 중에 넘기는 인자다** — 사용자 요청으로 직접 붙이지 않는다. 붙으면 두 가지가 달라진다
+  - 구현 중 멈춤은 `/wtflow:auto` 의 순회 정책(그 스킬의 `순회가 시작된 뒤 확인 질문으로 멈추는 것은 예외 둘뿐` 표와 `--no-ask`)을 따른다
+  - 작업 항목을 닫아도 묻지 않고, 그 항목의 코드 퀴즈 소재·동작 변화를 요약에 한 줄로 남긴다(계약 9) — 순회가 끝난 뒤 그 스킬이 모아 묻는다
 - `--push`: 분기 브랜치를 origin 에도 push (기본은 로컬만)
 
 > **체크박스가 있느냐를 accumulator 이름이 정한다.** `/#` 뒤 정수 → 이슈 #N 본문에 체크리스트가
@@ -36,12 +32,33 @@ disable-model-invocation: false
 
 ## 한 번 호출 = 한 Step, 그리고 멈춤 (자율 다중 Step 금지)
 
-이 스킬은 **한 작업 항목(Step)의 커밋 하나**를 처리하고 **멈춘다**. 커밋·요약·진행표(계약 8) 출력 후 **다음 Step 을 자율로 이어서 구현·커밋하지 않는다** — 다음 Step 진행은 사용자의 다음 신호를 기다린다.
+이 스킬은 **한 작업 항목(Step)** 을 구현부터 커밋까지 처리하고 **멈춘다**. 그 항목을 닫는 커밋의 요약·진행표(계약 8) 출력 후 **다음 Step 을 자율로 이어서 구현·커밋하지 않는다** — 다음 Step 진행은 사용자의 다음 신호를 기다린다.
 
-- **커밋 자체는 묻지 않는다(기본).** 현재 Step 의 구현 + 검증이 끝나면 "커밋할까요?" 승인을 구하지 말고 **곧장 이 스킬을 자율 호출해 커밋**한다. 메시지는 커밋 컨벤션대로 모델이 짓고 결과만 보고. 사용자 신호를 기다리는 유일한 지점은 **다음 Step 으로 넘어갈지**다(커밋 전 승인 ✗ / 다음 Step 진행 승인 ○).
+- **커밋 자체는 묻지 않는다(기본).** 태스크의 구현 + 검증이 끝나면 "커밋할까요?" 승인을 구하지 말고 **곧장 커밋**한다. 메시지는 커밋 컨벤션대로 모델이 짓고 결과만 보고. 사용자 신호를 기다리는 유일한 지점은 **다음 Step 으로 넘어갈지**다(커밋 전 승인 ✗ / 다음 Step 진행 승인 ○).
+- **대화 중 이미 짠 변경도 같은 길로 커밋한다** — 작업 트리에 그 항목의 변경이 있으면 `## 진행` 의 구현을 그 위에서 마저 하고 검증·커밋으로 간다. 스킬 밖에서 `git commit` 을 직접 하지 않는다
 - 자연어 "step3부터 진행", "쭉 가", "남은 거 다 해줘" 가 **여러 Step 을 연속 처리하라는 뜻처럼 읽혀도**, 명시적 `/wtflow:auto` 호출이 없으면 **지명된(없으면 현재) 한 Step 만** 처리하고 멈춰 다음 진행 여부를 묻는다. 예: "step3부터 진행" → **Step 3 하나만**(Step 4 이후 자동 진행 ✗).
-- 여러 Step 을 사람 개입 없이 순회하는 건 **오직 사용자가 `/wtflow:auto` 를 직접 호출**했을 때만. wtflow:commit 을 Step 마다 반복 호출하며 **손으로 wtflow:auto 를 흉내내지 말 것**(가장 흔한 오작동 — 이 가드가 그걸 막는다).
-- 한 Step 안의 여러 태스크는 **같은 Step 에 커밋 누적** OK — 닫기 전 커밋은 묻지 않고 지나간다. **다른 작업 항목(새 Step)으로 넘어가는 순간** 멈추고 묻는다 — 그 창에 닫은 항목의 코드 퀴즈·의도 재확인을 함께 담는다(계약 9).
+- 여러 Step 을 사람 개입 없이 순회하는 건 **오직 사용자가 `/wtflow:auto` 를 직접 호출**했을 때만 — 그 스킬이 Step 마다 이 스킬을 `--defer-ask` 로 부른다. 그 밖에서 이 스킬을 Step 마다 반복 호출하며 **손으로 wtflow:auto 를 흉내내지 말 것**(가장 흔한 오작동 — 이 가드가 그걸 막는다).
+- 한 Step 안의 여러 태스크는 **같은 Step 에 커밋 누적** — 닫기 전 커밋은 묻지 않고 지나간다. **그 항목의 마지막 커밋**에서 멈추고 묻는다 — 그 창에 닫은 항목의 코드 퀴즈·의도 재확인을 함께 담는다(계약 9).
+
+## 진행 — 구현 → 검증 → 커밋
+
+`/wtflow:auto` 가 부르든 사용자가 부르든 한 항목은 이 순서로 간다. **이 절이 작업 항목 하나를 진행하는 규칙의 유일한 자리다** — `/wtflow:auto` 는 순회 순서와 멈춤 정책만 더한다.
+
+작업 항목 목록은 ① 같은 세션의 `/wtflow:plan` plan → ② 이슈 본문의 `작업 항목` 체크리스트(이슈 작업만)에서 읽는다. 번호에 해당하는 항목이 없으면 멈추고 묻는다.
+
+1. **선언** — `### Step {N}: <작업 항목 요약>` 한 줄과 이번에 손댈 파일/위치 출력. **plan 표는 그 열을 갖지 않는다** — 여기가 파일/위치를 처음 내는 자리다.
+2. **구현** — 해당 작업 항목을 구현(Edit/Write). `--manual` 이면 핵심 코드는 개발자 몫이다(`## 호출`). 한 항목이 여러 태스크면 **태스크 경계에서 끊어** 3~4 를 반복(같은 Step 으로 누적 커밋). **다음이면 끊어 별도 커밋**:
+   - **리팩터/이동 ↔ 동작 변경** — 섞으면 리뷰·revert 어려움 (리팩터 먼저 커밋, 그 위에 기능)
+   - **독립적으로 검증·되돌리기 가능한 단위** — 각 커밋이 그 자체로 말이 되게
+   - **서로 다른 관심사·모듈** — 무관한 변경을 한 커밋에 묶지 않기
+   작은 Step(단일 변경)는 굳이 쪼개지 말 것 — over-split 은 noise. plan 에서 고른 `Na` 분할은 §9 커밋 경계의 `Na` 계약을 따른다. 하위 커밋은 `Na`(1a·1b…)로 라벨해 진행 로그에만 남기고, **작업 항목·mirror 는 Step 단위만**(2a·2b 모두 mirror `-002`).
+3. **가벼운 검증** — 빠른 피드백용 최소 검사만. 변경 성격에 맞게:
+   - 셸/스크립트 → `bash -n <file>`
+   - TS/JS → `npx tsc --noEmit` 또는 `npm run lint`(해당 시)
+   - Kotlin/Java 등 컴파일 언어 → 가능하면 빠른 컴파일(`./gradlew compileKotlin` 등)
+   - 마땅한 빠른 검사가 없으면 생략하고 4 로(전체 회귀는 계약 2 테스트 게이트가 한다)
+4. **커밋** — 계약 2~8. **이 커밋이 항목의 마지막 태스크면 항목을 닫는다**(계약 6·9·10).
+5. **결과 확인** — 테스트 실패·non-FF 등 이상 신호면 `## 결정·중단 트리거`. 정상이면 다음 태스크로, 마지막 태스크였으면 멈춘다.
 - 멈춰 묻거나 방식을 고르게 할 땐 산문 나열 말고 **`AskUserQuestion`**(보기 첫째에 추천안 `(추천)`). 자유 입력은 자동 "Other" 로 보장되니 "직접 입력" 보기는 넣지 않는다.
 
 ## 계약 (보장되어야 하는 것)
@@ -57,7 +74,7 @@ disable-model-invocation: false
    | `package.json`, `scripts.test` 없음 | `npm run lint` + (`tsconfig.json` 있으면) `npx tsc --noEmit` |
    | 그 외 | 사용자에게 보고하고 결정 대기 |
 
-3. **워크트리 브랜치에 commit (항상 새 commit, amend 금지)** — subject = `<작업 설명>`, 본문에 요약 / 영향 / 검증 결과(`commit-convention.md` `## 본문`). **마지막 작업 항목을 닫는 커밋이면 `검증` 란에 완료 조건별 결과를 한 줄씩 적는다**(§10 완료 조건 `### 기록과 미달 처리`) — 저장소 컨벤션에 `검증` 란이 없으면 계약 7 요약에만 적는다. **커밋 전에 `## 커밋 본문 자체 검사` 를 돌린다.** **본문이 그 분량 상한을 넘으면 Step 을 넓게 잡았다는 신호다** — 이 판정은 Step 모델(`worktree-discipline.md`) 소관이라 저장소가 커밋 컨벤션을 덮어도 남는다. 푸터엔 `Co-Authored-By: <현재 실행 중인 모델명> <noreply@anthropic.com>` 만(예: `Claude Opus 4.8 (1M context)` — 이 커밋을 만드는 모델의 이름·버전 그대로. 확실치 않으면 `Claude`). **`Step:` 트레일러 안 넣음** — Step 귀속은 mirror 분기 이름(`-00N`)이 유일 소스라 계약 4의 mirror 전진/생성이 필수(dangling 금지).
+3. **워크트리 브랜치에 commit (항상 새 commit, amend 금지)** — subject 는 이 태스크의 실제 변경으로 짓는다(`commit-convention.md` 의 `## Subject` — "코드가 뭘 했나" 가 아니라 "무엇이 달라졌나"), 본문에 요약 / 영향 / 검증 결과(`commit-convention.md` `## 본문`). **마지막 작업 항목을 닫는 커밋이면 `검증` 란에 완료 조건별 결과를 한 줄씩 적는다**(§10 완료 조건 `### 기록과 미달 처리`) — 저장소 컨벤션에 `검증` 란이 없으면 계약 7 요약에만 적는다. **커밋 전에 `## 커밋 본문 자체 검사` 를 돌린다.** **본문이 그 분량 상한을 넘으면 Step 을 넓게 잡았다는 신호다** — 이 판정은 Step 모델(`worktree-discipline.md`) 소관이라 저장소가 커밋 컨벤션을 덮어도 남는다. 푸터엔 `Co-Authored-By: <현재 실행 중인 모델명> <noreply@anthropic.com>` 만(예: `Claude Opus 4.8 (1M context)` — 이 커밋을 만드는 모델의 이름·버전 그대로. 확실치 않으면 `Claude`). **`Step:` 트레일러 안 넣음** — Step 귀속은 mirror 분기 이름(`-00N`)이 유일 소스라 계약 4의 mirror 전진/생성이 필수(dangling 금지).
    - **커밋 명령 앞에 환경변수 `WTFLOW_COMMIT=1` 을 붙인다** — `WTFLOW_COMMIT=1 git commit -F <메시지파일>`.
      이 스킬을 거친 커밋임을 밝히는 유일한 수단이다. 훅은 명령 문자열만 보므로 스킬 경유 여부를 스스로 알 수 없다
      - ⚠️ **이 환경변수를 붙인 커밋은 계약 4 의 mirror 전진·생성을 실제로 이어서 해야 한다.** 스킬 밖에서
@@ -69,10 +86,10 @@ disable-model-invocation: false
 
    > **mirror base = accumulator 이름 그대로.** 뒤에 `-<NNN>` 만 붙인다 — prefix·마커를 따로 유도하지 않는다. accumulator 본체는 워크트리에 체크아웃돼 있어 커밋마다 자동 전진하므로 별도로 `git branch -f` 할 일이 없다.
 
-   - **주제 판단**(`--step`/`-n`/`-s` 없을 때): `<작업 설명>` 이 직전 커밋과 같은 주제면 **현재 분기 전진**, 다른 주제면 **새 분기**
-   - **전진(같은 주제 / 기존 Step)**: mirror 를 HEAD 로 **FF-전진**. 커밋이 분기 끝에 누적되므로 fast-forward(force-push 아님). 기존 tip 은 HEAD 의 조상이어야 함
-   - **신규(새 주제 / 새 Step)**: `git branch "<mirror base>-<NNN>" HEAD`, Step = (기존 최고 Step)+1. 분기 0개면 Step=1
-   - 판단 결과(**전진 vs 신규 + 어느 Step**)를 계약 7 요약에 명시 — 사용자가 틀린 판단을 `-n`/`-s` 로 잡을 수 있게
+   - **Step 은 `<번호>` 가 정한다** — 커밋 내용으로 주제를 추측하지 않는다
+   - **전진(`-<NNN>` 이 이미 있음)**: mirror 를 HEAD 로 **FF-전진**. 커밋이 분기 끝에 누적되므로 fast-forward(force-push 아님). 기존 tip 은 HEAD 의 조상이어야 함
+   - **신규(`-<NNN>` 이 없음)**: `git branch "<mirror base>-<NNN>" HEAD`
+   - 결과(**전진 vs 신규 + 어느 Step**)를 계약 7 요약에 명시
 
    **FF-전진(브랜치 X → 워크트리 tip) — 모든 로컬 브랜치 전진에 공통**
    1. `git branch -f X <tip>` → **성공이면 끝**(X 가 어디에도 체크아웃 안 됨 → ref 만 이동)
@@ -84,23 +101,21 @@ disable-model-invocation: false
 
 5. **origin push** — `--push` 명시 시만. 분기 브랜치만, MR 미생성
 
-6. **작업 항목 체크박스 동기화 (이슈 작업 전용)** — accumulator 가 `/#<N>` 일 때만. 아래 두 경우에 체크(절차는 `## 작업 항목 체크박스 동기화`). **로컬/push 무관하게 완료 시점에 즉시 반영**(진행 가시성 용도라 "로컬만" 원칙의 예외):
-   - **새 Step 으로 전환(신규 분기 생성)** → 직전까지 진행하던 **이전 Step** 를 완료로 보고 체크. 첫 Step(분기 0개 → Step=1)면 이전 Step 없음 → 체크 안 함. 기존 Step 전진(같은 주제·`--step` 재방문·FF)은 완료 신호가 아니라 체크 안 함
-   - **`--done` 지정** → 이번 커밋의 **현재 Step** 를 체크
+6. **작업 항목 체크박스 동기화 (이슈 작업 전용)** — accumulator 가 `/#<N>` 일 때만. **그 항목을 닫는 커밋**(항목의 마지막 태스크 커밋)에서 Step N 줄을 체크한다(절차는 `## 작업 항목 체크박스 동기화`). 닫기 전 커밋은 체크하지 않는다. **로컬/push 무관하게 완료 시점에 즉시 반영**(진행 가시성 용도라 "로컬만" 원칙의 예외)
 
    ⚠️ **마지막 작업 항목을 닫는 커밋이면 이슈 본문 `## 완료 조건` 을 먼저 확인한다**(§10 완료 조건
    `### 기록과 미달 처리` — 마지막인지는 `## 마지막 작업 항목 판정`). 확인된 조건은 그 체크리스트에서 켜고, 미달 조건은 빈 칸으로 두고
-   어느 조건인지 계약 7 요약에 적는다. **작업 항목 체크는 조건 결과와 따로 간다** — `--done` 이 오면
+   어느 조건인지 계약 7 요약에 적는다. **작업 항목 체크는 조건 결과와 따로 간다** — 항목을 닫으면
    미달이 있어도 그 항목을 켠다. 항목은 작업을 했는지, 조건은 동작이 확인됐는지를 기록한다.
    `## 완료 조건` 섹션이 없으면 대상 없음이라 그냥 넘어간다(경고 아님).
 
-   **accumulator 가 `/+<slug>` 면 이 계약 전체를 건너뛴다** — 체크할 문서가 없다. `--done` 이 와도
-   조용히 무시하고(경고 아님 — 정상 경로다) 계약 4 의 mirror 분기가 완료 표시를 대신한다.
+   **accumulator 가 `/+<slug>` 면 이 계약 전체를 건너뛴다** — 체크할 문서가 없다. 조용히 넘어가고
+   (경고 아님 — 정상 경로다) 계약 4 의 mirror 분기가 완료 표시를 대신한다.
 
 7. **요약 출력** — 변경 파일 stat / commit hash / 새 브랜치명 / viewing 브랜치 전진 결과 / 테스트 결과 / push 여부 / **체크한 작업 항목**(`이슈 #N 항목 Step`, 이슈 없는 작업이면 `mirror -00N 생성/전진` 으로 대신)
 
    **마지막 작업 항목을 닫는 커밋은 완료 조건별 결과를 함께 적는다** — 미달이 있으면 어느 조건이
-   남았는지까지(§10 완료 조건 `### 기록과 미달 처리`). 작업 항목은 `--done` 대로 켜졌다고 적는다.
+   남았는지까지(§10 완료 조건 `### 기록과 미달 처리`). 작업 항목은 닫은 대로 켜졌다고 적는다.
 
    **이전 Step 의 트레이드오프이 이번 커밋에서 유지보수 비용을 드러냈으면 얼마였는지 함께 보고한다**
    (§6 유지보수 비용). 숫자로 적고, 반대 안이 더 쌌으면 그렇게 말한다.
@@ -121,24 +136,28 @@ disable-model-invocation: false
    | §6 유지보수 비용 보고 | 3줄 |
 
    변경 파일 stat 은 이 셈에서 뺀다 — 줄 수가 변경 크기에서 나온다.
-   왜 그렇게 커밋했는지는 요약이 아니라 **커밋 본문**이 갖는다 — 여기 옮겨 적지 않는다.
+   왜 그렇게 커밋했는지는 요약이 아니라 **커밋 본문**이 갖는다.
 
 8. **진행 현황 자동 출력** — 요약 직후 `/wtflow:progress --quiet` 1회 호출해 갱신된 Step 표를 덧붙인다. progress 가 표를 못 내도 **커밋은 이미 완료** — 막지 않고 종료
 
 9. **작업 항목을 닫을 때 확인 질문 (소재나 동작 변화가 있을 때만)** — **닫는 커밋에서만 연다.** 닫기 전 커밋은 묻지 않고 지나간다 — 정상 경로라 요약에도 적지 않는다. 닫는 커밋·묻는 범위의 정의는 `learning-postcommit.md` 의 `## 언제`. 번호는 뒤지만 **실행은 계약 4 mirror 전진 직후, 계약 6 체크박스 동기화보다 앞이다.** 커밋이 있어야 사용자가 `git show` 로 코드를 놓고 답할 수 있고, 「의도와 다르다」 면 그 항목을 닫지 않아야 해서다. 절차는 §7 코드 퀴즈·§11 의도 재확인
 
    **소재를 거르는 기준, 형식, 두 절을 진행 여부와 한 호출에 담는 규칙, 넘칠 때 창을 나누는 규칙,
-   코드 버그를 문항으로 내지 않는 이유는 전부 `learning-postcommit.md` 가 갖는다. 여기 사본을 두지 않는다.**
+   코드 버그를 문항으로 내지 않는 이유는 전부 `learning-postcommit.md`·`learning-code-quiz.md`·`learning-intent-check.md` 가 갖는다.**
 
    - 이 스킬에서만 다른 것 : 질문 본문에 **그 항목의 commit hash** 를 적어 `git show <hash>` 로 열어 보게 한다.
      코드 퀴즈 인용 없이 의도 재확인만 나가면 hash 옆에 그 커밋들의 제목·`요약` 란도 적는다(§11 의도 재확인)
    - **이 호출이 그 Step 의 멈춤이다** — 진행 여부와 다음 Step 의 `❓` 를 같은 호출에 담는다(`## 한 번 호출 = 한 Step`).
      마지막 작업 항목이면(`## 마지막 작업 항목 판정`) 진행 여부가 없다
+   - **다음 Step 이 직접 작성 후보(plan 의 `✍`)면 질문 창 앞에 한 줄로 알린다** — 묻지 않는다(§2 사용자 작성).
+     기본은 모델이 쓰므로 진행 여부 보기도 그대로다. 문장은 응답 언어로 옮겨 쓴다:
+     ```
+     ✍ 다음 작업(Step 3)은 핵심 코드를 직접 짤 수 있습니다 — 직접 짜려면 /wtflow:step 3 --manual
+     ```
    - **`--defer-ask` 면 묻지 않는다** — 멈추지 않고 계약 6·7·8 로 바로 간다. 요약(계약 7)에
      `미룬 질문 : 코드 퀴즈 소재 <있음·없음> · 동작 <바뀜·그대로>` 한 줄을 남긴다 — 순회 끝에 `/wtflow:auto` 가
      이 줄을 모아 묻는다(`learning-postcommit.md` 의 `## 순회가 끝난 뒤 모아 묻는다`)
-   - **인용이 preview 를 넘으면 알림 재개로 묻는다**(§1 예측 퀴즈 `### 어디에 두나`) — `sleep 1` 을
-     백그라운드로 걸고, 인용과 commit hash 를 턴 끝 응답으로 낸 뒤, 알림으로 시작된 턴에서 질문을 띄운다.
+   - **인용이 있으면 분량과 상관없이 알림 재개로 묻는다**(§1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 인용과 commit hash.
      **계약 6·7·8 은 답을 받은 뒤에** 잇는다 — 요약이 인용 뒤에 붙으면 턴 끝 응답이 인용이 아니게 된다
    - **`--no-quiz` 면 코드 퀴즈를 소재 없음으로 본다** — 의도 재확인만 남는다
    - **소재도 동작 변화도 없으면** 그 항목 몫의 문항 없이 진행 여부·다음 Step `❓` 만 낸다 — 그 사실을 요약(계약 7)에 한 줄로 적는다
@@ -159,11 +178,13 @@ disable-model-invocation: false
 ## 결정·중단 트리거
 
 - accumulator 자동 탐지 실패 → 묻고 중단
-- 주제 판단 모호 → 기본은 현재 분기 누적(보수적) + 요약에 "주제 불확실—누적함" 명시(`-n` 으로 재지정 가능)
+- `<번호>` 에 해당하는 작업 항목이 없음 / 항목이 구현 방향을 특정하기에 불충분 → 추측 구현 대신 묻고 대기
+- 가벼운 검증 실패 → 그 태스크에서 멈추고 원인 보고
 - 같은 Step 인데 기존 분기 tip 이 HEAD 의 조상이 아님(non-FF) → 보고하고 중단 (drift 의심)
 - 테스트 실패 → commit 전 중단 + 결과 보고
-- 트레이드오프 발견 → 옵션 비교만 제시, 결정 대기
-- 스코프 확장 필요 → 진행 전 보고
+- 트레이드오프 발견 → 옵션 비교만 제시, 결정 대기(`--defer-ask` 면 `/wtflow:auto` 의 순회 정책대로)
+- `Na` 경계 뭉갬 — plan 에서 고른 하위 분할을 한 커밋으로 합치려 함 → 되묻는다(§9 커밋 경계)
+- 스코프 확장 필요(작업 항목 밖으로 번짐) → 진행 전 보고
 - 파괴적 동작(force-push, 다른 브랜치 reset, amend/rebase 등 history 재작성, 운영 영향) → 명시적 동의 전 금지. 수정은 항상 새 commit(계약 3)
 - 체크박스 동기화 실패(이슈번호 추출 불가 / 이슈 CLI 실패 / 항목 수 < Step / 순서 모호 / 훅이 막음) → **경고만 하고 커밋은 그대로 완료**. 수동 체크 안내, 엉뚱한 항목을 추측해 체크하지 말 것. ⚠️ 이슈 없는 작업은 실패가 아니라 **해당 없음**이라 경고도 내지 않는다
 
@@ -171,9 +192,8 @@ disable-model-invocation: false
 
 - "테스트 빼고" → `--no-test` · "푸쉬도" → `--push`
 - "퀴즈 빼고" / "코드 퀴즈 빼고" / "맞히는 질문은 됐어" → `--no-quiz`
-- "새 주제" / "분기 새로 떠" → `-n` · "같은 거에 묶어" → `-s`
-- "Step12 로" → `--step 12` · "accumulator 는 X" → `-a X`
-- "이 작업 항목 끝" / "항목 완료" / "체크해줘" → `--done`
+- "3번 진행" / "Step3 해줘" → `3` · "accumulator 는 X" → `-a X`
+- "3번은 내가 짤게" → `3 --manual`
 
 ## 커밋 본문 자체 검사
 
@@ -181,7 +201,7 @@ disable-model-invocation: false
 (`commit-convention.md` 의 `### 분량과 문체`·`### 제목이 diff 와 맞나`, `writing-style.md`,
 `convention-precedence.md`).
 
-- **여기에 검사 항목을 적지 않는다.** 컨벤션이 갖는다 — 사본을 두면 둘이 갈라진다
+- **검사 항목은 컨벤션이 갖는다**
 - **컨벤션에 문체 항목이 없는 저장소는 이 단계를 건너뛴다.** 없는 규칙을 만들어 검사하지 않는다
 - **줄 수 상한 초과는 Step 을 넓게 잡았다는 신호다**(계약 3). 이 판정만은 컨벤션이 아니라
   Step 모델 소관이라 저장소가 컨벤션을 덮어도 남는다
@@ -192,9 +212,9 @@ disable-model-invocation: false
 
 mirror 는 **작업단위별 로컬 북마크**일 뿐이다. 최종 산출은 워크트리 브랜치 통째로 PR 1개라 분기 격리·충돌이 없고, 모든 커밋이 한 줄로 선형 누적되므로 전진은 늘 fast-forward(계약 4) — 새 커밋 생성·history 재작성·충돌이 구조적으로 없다(rebase/amend 의 안전한 대체).
 
-**불변식 — 최상단 mirror = worktree tip.** 커밋이 쌓이면(Step 커밋이든 **후속 정정·비-Step chore 든**) 반드시 어떤 mirror 가 tip 을 가리켜야 한다. 새 Step면 새 mirror, 아니면 **최상단 mirror 를 HEAD 로 FF**. **wtflow:commit 을 안 거친 수동 `git commit` 이라도 직접 FF**한다("비-Step 라서 생략" 없음 — 가장 흔한 누락).
+**불변식 — 최상단 mirror = worktree tip.** 커밋이 쌓이면(Step 커밋이든 **후속 정정·비-Step chore 든**) 반드시 어떤 mirror 가 tip 을 가리켜야 한다. 새 Step면 새 mirror, 아니면 **최상단 mirror 를 HEAD 로 FF**. **wtflow:step 을 안 거친 수동 `git commit` 이라도 직접 FF**한다("비-Step 라서 생략" 없음 — 가장 흔한 누락).
 
-**스킬 밖 커밋은 훅(`hooks/guard-direct-commit.sh`)이 뒤에서 최상단 mirror 를 전진시킨다** — 커밋을 막지는 않는다. 다만 훅은 **주제가 바뀌었는지 모른 채 최상단에 붙이므로**, 새 작업 항목이면 이 스킬을 `--step <N>` 으로 부른다. **사람이 터미널에서 한 커밋은 훅이 못 잡는다**(Claude 의 도구 호출에만 걸린다) — 위 FF 의무가 그대로 남는 이유다.
+**스킬 밖 커밋은 훅(`hooks/guard-direct-commit.sh`)이 뒤에서 최상단 mirror 를 전진시킨다** — 커밋을 막지는 않는다. 다만 훅은 **주제가 바뀌었는지 모른 채 최상단에 붙이므로**, 새 작업 항목이면 이 스킬을 그 번호로 부른다. **사람이 터미널에서 한 커밋은 훅이 못 잡는다**(Claude 의 도구 호출에만 걸린다) — 위 FF 의무가 그대로 남는 이유다.
 
 **mirror 가 HEAD 보다 앞서거나 갈라져 있으면 그 훅이 먼저 흡수한다**(FF 아니면 머지). 이 스킬의 커밋은 센티넬 때문에 훅을 건너뛰므로, 그 상태를 만나면 **여기서 직접 같은 순서로 처리한다** — 앞서 있으면 `merge --ff-only <mirror>`, 갈라졌으면 `merge --no-ff <mirror>` 뒤 계약 4 의 FF-전진. 충돌이 나면 `merge --abort` 로 되돌리고 중단·보고한다. **rebase·reset·amend 로 맞추지 않는다**(계약 3).
 
@@ -215,12 +235,11 @@ Step 을 번호 순서와 다르게 닫을 수 있다(`## mirror 불변식`).
 | 이슈 작업 (`/#<N>`) | 이슈 본문 `작업 항목` 섹션의 체크리스트 | 이번 Step 줄을 뺀 나머지가 전부 `- [x]` |
 | 이슈 없는 작업 (`/+<slug>`) | **이 세션의 plan 출력** | plan 의 Step 중 이번 Step 을 뺀 나머지가 전부 mirror `-<NNN>` 을 가짐 |
 
-- **닫는 커밋만 대상이다** — `--done` 을 단 커밋. `--done` 없이 새 Step 으로 넘어가며 앞 Step 을 닫는
-  커밋(계약 6)은 마지막이 아니다. 작업이 이어지고 있다는 뜻이라서다
+- **닫는 커밋만 대상이다** — 그 항목의 마지막 태스크 커밋. 닫기 전 커밋은 마지막이 아니다
 - **판정 근거가 없으면 마지막이 아닌 것으로 본다** — 이슈 조회 실패, 체크리스트 없음, 세션이 끊겨 plan
   출력이 없는 adhoc. 계약 7 요약에 `마지막 항목 판정 불가 : <이유>` 한 줄을 남긴다.
   모르는 분모를 지어내면 「다 끝났다」 는 착시가 생긴다(`wtflow:progress` 가 adhoc 의 `완료 x/전체` 를 안 쓰는 이유와 같다)
-- 「의도와 다르다」 답(계약 9)으로 이 항목을 닫지 않으면 마지막도 아니다 — 고침 커밋의 `--done` 에서 다시 판정한다
+- 「의도와 다르다」 답(계약 9)으로 이 항목을 닫지 않으면 마지막도 아니다 — 그 항목을 다시 닫는 고침 커밋에서 다시 판정한다
 
 ## 작업 항목 체크박스 동기화
 
@@ -247,5 +266,8 @@ Step 을 번호 순서와 다르게 닫을 수 있다(`## mirror 불변식`).
 3. **Step번째 항목** — `작업 항목`(또는 `작업 계획`) 섹션 **안의** 체크리스트에서 **위에서 Step번째** `- [ ]`/`- [x]` 줄. 항목 수 < Step·섹션 모호 → 경고·skip(추측 금지)
 4. **그 줄만 토글** `- [ ]`→`- [x]` (나머지 본문 보존, 이미 `[x]` 면 no-op). 실패 시 경고만, 커밋 흐름 안 막음
 5. **요약에 명시** — "이슈 #N 항목 Step 체크", 또는 실패 사유
+6. **착수 표 행 갱신** — 체크가 실제로 켜졌으면(no-op 아님) 마일스톤 설명 착수 표의 자기 행과 후속 이슈 행을
+   고쳐 게시한다(`progress-row-update.md`). 묻지 않는다. 마일스톤 배정·note 가 없으면 건너뛴다.
+   실패해도 커밋은 끝났다 — 요약에 한 줄
 
 잘못 체크할 위험(순서 모호 등)이면 체크 말고 수동 안내. 체크리스트 없는 이슈 본문이면 대상 없음 → skip. (멱등: 같은 Step 두 번 체크해도 no-op)

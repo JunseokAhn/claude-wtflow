@@ -1,6 +1,6 @@
 ---
 name: progress
-description: 워크트리 작업(이슈/adhoc)의 Step 진행 현황을 표로 출력(읽기 전용). 이슈 작업은 본문 체크리스트 + mirror 분기, 이슈 없는 작업은 mirror 분기만으로 판정. 사용자 호출 + wtflow:commit/auto가 매 커밋 후 자율 호출.
+description: 워크트리 작업(이슈/adhoc)의 Step 진행 현황을 표로 출력(읽기 전용). 이슈 작업은 본문 체크리스트 + mirror 분기, 이슈 없는 작업은 mirror 분기만으로 판정. 사용자 호출 + wtflow:step/auto가 매 커밋 후 자율 호출.
 allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *)
 disable-model-invocation: false
 ---
@@ -26,22 +26,18 @@ disable-model-invocation: false
 
 추측 금지. 상태는 이 소스에서만 파생한다.
 
-1. **`작업 항목` 체크리스트 (이슈 작업 전용)** — wtflow:commit 이 Step 완료 시 체크하는 그 리스트. **위에서 N번째 = Step N**, `- [x]`=완료. 위치는 **이슈 본문**. **이슈 없는 작업(`/+<slug>`)엔 이 소스가 없다** — 체크박스를 둘 곳이 없으므로 2번만으로 표를 만든다
+1. **`작업 항목` 체크리스트 (이슈 작업 전용)** — wtflow:step 이 Step 완료 시 체크하는 그 리스트. **위에서 N번째 = Step N**, `- [x]`=완료. 위치는 **이슈 본문**. **이슈 없는 작업(`/+<slug>`)엔 이 소스가 없다** — 체크박스를 둘 곳이 없으므로 2번만으로 표를 만든다
 2. **mirror 분기 `<accumulator>-<NNN>`** — Step 귀속의 **유일 소스**: 번호(뒤 3자리)=Step, tip=그 Step 최신 커밋. (커밋 메시지에 `Step:` 트레일러 없음). **이슈 없는 작업에선 진행 상태의 진실원이기도 하다**
 3. **워킹트리 상태** — dirty 여부·파일 수 (아래 활동 오버레이)
 
 > **어떤 mirror tip 의 조상도 아닌 dangling 커밋**은 Step 단정 불가 → 표에 넣지 말고 **"미분류 커밋"** 줄로 노출(불변식이 지켜지면 안 생긴다).
 
-**활동 오버레이(Step 귀속 소스 아님).** **미귀속 작업**(dirty **또는** 어떤 mirror 도 도달 못 하는 raw 커밋)이 있으면 활동 신호로 보고 **활성 Step(절차 7)를 🟡 진행 중** 으로 올린다. 단정 불가라 활성 Step 한 곳에만 적용하고 파일 수·미분류 커밋은 표 아래로 노출. "커밋했는데 대기로 보이는" 착시를 막는 best-effort 이고, 정확한 귀속은 wtflow:commit 담당.
+**활동 오버레이(Step 귀속 소스 아님).** **미귀속 작업**(dirty **또는** 어떤 mirror 도 도달 못 하는 raw 커밋)이 있으면 활동 신호로 보고 **활성 Step(절차 7)를 🟡 진행 중** 으로 올린다. 단정 불가라 활성 Step 한 곳에만 적용하고 파일 수·미분류 커밋은 표 아래로 노출. "커밋했는데 대기로 보이는" 착시를 막는 best-effort 이고, 정확한 귀속은 wtflow:step 담당.
 
 ## 절차
 
 1. **워크트리 확인** — `git rev-parse --show-toplevel` + `git worktree list`. main 워킹트리면 경고만 하고 진행(워크트리 전용은 아니다 — 이슈는 `-N` 만으로도, 이슈 없는 작업은 `-a` 만 알면 동작).
-2. **accumulator 확정 + 모드 판정** — `-a` 우선. 없으면
-   ```
-   git branch --list '*/[#+]*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
-   ```
-   중 HEAD 와 ancestry 를 공유하는 것(`-<NNN>` 은 mirror, `-squash` 는 스쿼시 브랜치라 제외). **이름이 모드를 정한다**: **`/#` 뒤 정수 = 이슈 모드**(`-N` 이 있으면 우선), **`/+` 뒤 문자열 = 이슈 없는 모드**. accumulator 도 `-N` 도 못 구하면 표 없이 한 줄 안내 후 종료.
+2. **accumulator 확정 + 모드 판정** — `-a` 우선. 없으면 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지). **이름이 모드를 정한다**: **`/#` 뒤 정수 = 이슈 모드**(`-N` 이 있으면 우선), **`/+` 뒤 문자열 = 이슈 없는 모드**. accumulator 도 `-N` 도 못 구하면 표 없이 한 줄 안내 후 종료.
    - accumulator 없이 `-N` 만 있으면 mirror 조회를 skip 하고 체크리스트만으로 표를 만든다.
 3. **작업 항목 확보 — 모드별로 다르다**
 
@@ -85,7 +81,7 @@ disable-model-invocation: false
 - **완료(✅)는 dirty 여도 그대로** — 닫힌 Step 은 활성 Step 산정에서 제외
 - **현재 Step 표시**: 활성 Step 행 앞에 `▸`
 - **계획 외 Step**(이슈 모드만): 항목 수보다 큰 Step(mirror)이 있으면 표 아래 `(계획 외 Step{n}: <tip>)` 한 줄. 추측해서 항목에 끼워 넣지 않는다
-- **미분류 커밋**: 어느 Step 인지 단정 금지. 표 아래 `미분류 커밋 <n>개: <hash> <subject>…` 로 **반드시 노출**(`--quiet` 여도 — 귀속 미상임을 드러내려). 정확히 넣으려면 wtflow:commit 으로 커밋하라 안내
+- **미분류 커밋**: 어느 Step 인지 단정 금지. 표 아래 `미분류 커밋 <n>개: <hash> <subject>…` 로 **반드시 노출**(`--quiet` 여도 — 귀속 미상임을 드러내려). 정확히 넣으려면 wtflow:step 으로 커밋하라 안내
 
 ## 출력 형식
 
@@ -130,13 +126,13 @@ disable-model-invocation: false
 
 - 이슈 번호·accumulator 추출 불가 → `-N` 또는 `-a` 로 지정 요청
 - 이슈 CLI 인증/조회 실패 → 실패 사유 한 줄
-- 이슈 없는 모드 + mirror 0개 → "아직 커밋된 Step 이 없다 — `/wtflow:commit` 으로 첫 Step 을 커밋하면 표가 나온다"
+- 이슈 없는 모드 + mirror 0개 → "아직 커밋된 Step 이 없다 — `/wtflow:step` 으로 첫 Step 을 커밋하면 표가 나온다"
 - `작업 항목` 체크리스트 없음(이슈 모드) → "체크리스트형 아님 — 진행 현황 대상 없음"
 - 섹션/항목 순서 모호 → 추측 매핑 금지, 모호하다고만 보고
 
 ## 비고
 
-- **wtflow:commit** 이 커밋·체크박스 동기화·요약 직후 `--quiet` 로 1회 호출한다(commit 계약 8). **wtflow:auto** 는 커밋을 commit 에 위임하므로 Step마다 자동으로 이 표가 따라온다. 이 스킬이 종료돼도 커밋 흐름은 막지 않는다 — 진행 가시성용 부가 출력일 뿐
+- **wtflow:step** 이 커밋·체크박스 동기화·요약 직후 `--quiet` 로 1회 호출한다(step 계약 8). **wtflow:auto** 는 Step 마다 step 을 부르므로 Step마다 자동으로 이 표가 따라온다. 이 스킬이 종료돼도 커밋 흐름은 막지 않는다 — 진행 가시성용 부가 출력일 뿐
 - 읽기 전용·멱등·무부작용 — 아무 때나 여러 번 호출해도 안전
 - **note 는 상태 소스가 아니다 — 어느 모드에서도 읽지 않는다.** note 엔 진행 상태가 없으므로(규율 문서) 대조할 것도 없다. 완료/진행 판정은 이슈 체크리스트·mirror·워킹트리에서만 나온다
 - **이슈 없는 모드는 표가 자라기만 한다** — Step 이 커밋돼야 행이 생기므로 계획 대비 진척률을 보여주지 못한다. 그게 필요하면 `/wtflow:issue` 로 승격해 체크리스트를 갖는다(`plan-adhoc.md` 의 `### 이슈로 승격`)

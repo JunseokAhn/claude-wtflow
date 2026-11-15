@@ -1,7 +1,7 @@
 # 워크트리 작업 규율
 
 wtflow 스킬이 공유하는 규율. 브랜치 이름, Step 모델, note 종류을 담는다.
-**`plan`·`commit`·`auto`·`progress`·`merge` 가 시작 전에 읽는다.**
+**`plan`·`step`·`next`·`auto`·`progress`·`merge` 가 시작 전에 읽는다.**
 
 커밋 메시지 형식은 이 문서에 없다. `commit-convention.md` 를 본다.
 
@@ -19,17 +19,15 @@ wtflow 스킬이 공유하는 규율. 브랜치 이름, Step 모델, note 종류
 워크트리 작업은 두 단계다:
 
 - **작업 항목 = mirror 분기 Step** — 작업 항목(주제)이 바뀔 때만 새 Step.
-- **태스크(작업 항목 내 하위 단위) = 커밋** — 진행하며 태스크마다 `/wtflow:commit` 으로
+- **태스크(작업 항목 내 하위 단위) = 커밋** — 진행하며 태스크마다 `/wtflow:step` 으로
   같은 Step 분기에 누적 커밋. ⚠️ 한 작업 항목의 여러 태스크를 커밋 없이 한 덩어리로 진행 금지(가장 흔한 실수).
-
-**Why:** Step 모델은 스킬에 있으나 '태스크마다 커밋' 규율이 약해 한 덩어리(batch)로 흐르던 것 보완.
 
 ### 멈추는 자리는 하나뿐 — 작업 항목 경계
 
 **커밋 직전에는 묻지 않는다.** 구현과 검증이 끝나면 승인을 구하지 말고 곧장 커밋한다.
 메시지는 커밋 컨벤션대로 짓고 결과만 보고한다.
 
-⚠️ **"곧장 커밋" 은 `/wtflow:commit` 으로 커밋한다는 뜻이다 — `git commit` 을 직접 치는 것이 아니다.**
+⚠️ **"곧장 커밋" 은 `/wtflow:step` 으로 커밋한다는 뜻이다 — `git commit` 을 직접 치는 것이 아니다.**
 이 규율이 스킬이 끝난 뒤에도 컨텍스트에 남아, 자연어로 이어간 태스크에서 직접 커밋이 새어나갔다.
 훅(`hooks/guard-direct-commit.sh`)이 그 커밋 뒤 최상단 mirror 를 전진시켜 불변식을 회복하지만,
 **새 작업 항목인지는 훅이 알 수 없다** — 주제가 바뀌었으면 스킬로 커밋해야 그 Step 의 mirror 가 생긴다.
@@ -72,8 +70,8 @@ wtflow 스킬이 공유하는 규율. 브랜치 이름, Step 모델, note 종류
   조립해 홈 원본을 직접 읽는다 — 워크트리에 사본도 심링크도 두지 않는다.
 
 ⚠️ **어느 note 에도 진행 상태를 적지 않는다** — 상태의 진실원은 이슈 체크박스와 mirror 분기다.
-무엇을 적고 무엇을 안 적는지와 두 note 의 규격은 `note-format.md` 가 갖는다.
-**여기 사본을 두지 않는다** — 그 문서는 note 를 **쓰는** `issue`·`milestone` 만 읽으면 된다.
+무엇을 적고 무엇을 안 적는지와 두 note 의 규격은 `note-format.md` 가 갖는다 —
+그 문서는 note 를 **쓰는** `issue`·`milestone` 만 읽으면 된다.
 
 작업 항목(Step)이 note 에 없는 것도 같은 이유다 — `plan` 출력이 세션에 살아 있고,
 세션이 끊겨도 Step 번호와 커밋은 mirror 분기에 남는다.
@@ -82,20 +80,17 @@ wtflow 스킬이 공유하는 규율. 브랜치 이름, Step 모델, note 종류
 
 이슈가 없으면(`<prefix>/+<slug>`) 체크박스를 둘 곳이 없다. **Step 귀속과 진행 상태를
 mirror 분기(`<accumulator>-<NNN>`)로만 판정한다** — 뒤 3자리가 Step 이고, 분기가 있으면 그 Step 은
-시작된 것, tip 이 그 Step 의 최신 커밋이다. 따라서 `wtflow:commit --done` 은 **이슈 작업 전용**이다.
+시작된 것, tip 이 그 Step 의 최신 커밋이다. 따라서 `wtflow:step` 이 항목을 닫으며 켜는 체크박스는 **이슈 작업 전용**이다.
 
 항목 텍스트가 어디 사는지와 세션이 끊겼을 때의 복구는 `plan-adhoc.md` 의
-`### adhoc 의 작업 항목은 어디 사나` 가 갖는다 — **여기 사본을 두지 않는다.**
-
-**Why:** 계획 파일은 세션이 끊기면 계획이 사라지는 것을 막으려 생겼다. `plan` 이 같은 세션을
-워크트리로 옮기면서 그 전제가 사라져, 세션이 대신 가질 수 없는 공유 계약만 파일로 남긴다.
+`### adhoc 의 작업 항목은 어디 사나` 가 갖는다.
 
 ## 브랜치 이름 규칙 (세 종류, 역할이 다르다)
 
 | 종류 | 이름 (이슈 작업) | 이름 (이슈 없는 adhoc) | 누가 만드나 |
 |------|------------------|------------------------|-------------|
 | **워크트리 브랜치** (= accumulator = 작업 마커) | `<prefix>/#<N>-<slug>` | `<prefix>/+<slug>` | 자동 (plan) |
-| **mirror 분기** (Step별) | `<prefix>/#<N>-<slug>-<NNN>` | `<prefix>/+<slug>-<NNN>` | 자동 (commit) |
+| **mirror 분기** (Step별) | `<prefix>/#<N>-<slug>-<NNN>` | `<prefix>/+<slug>-<NNN>` | 자동 (step) |
 | **스쿼시 브랜치** (accumulator 당 하나) | `<prefix>/#<N>-<slug>-squash` | `<prefix>/+<slug>-squash` | 자동 (squash) |
 
 `#<N>` 자리에 `+` 하나가 들어간 것뿐이고 나머지 규칙은 전부 같다. `~`·`^` 는 git refname
@@ -116,7 +111,10 @@ mirror 분기(`<accumulator>-<NNN>`)로만 판정한다** — 뒤 3자리가 Ste
 - **mirror base = 워크트리 브랜치 이름 그대로.** 뒤에 `-<NNN>` 만 붙인다. 워크트리 밖에서 추론해야
   하면 기존 mirror(`git branch --list '*/#<N>-<slug>-[0-9][0-9][0-9]'`)에서 `-<NNN>` 을 떼면 된다
 - `<NNN>` 은 3자리 zero-padding(`-001`) — `wtflow-clean`·`progress` 가 이 형태로 매칭한다.
-  따라서 **accumulator 탐지 = `*/[#+]*` 중 `-[0-9][0-9][0-9]` 로도 `-squash` 로도 끝나지 않는 것**
+  따라서 **accumulator 탐지 = `*/[#+]*` 중 `-[0-9][0-9][0-9]` 로도 `-squash` 로도 끝나지 않는 것** 중 HEAD 와 ancestry 를 공유하는 것
+  ```
+  git branch --list '*/[#+]*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
+  ```
 - **스쿼시 브랜치 base = 워크트리 브랜치 이름 그대로.** mirror 와 같은 자리에 `-squash` 를 붙인다 —
   이름만 보고 어느 accumulator 것인지 읽히고, 이슈번호 역추적(`/#<N>-`)에 그대로 걸린다
 - ⚠️ **accumulator 당 스쿼시 브랜치는 하나다.** 탐지가 `-squash` 로 **끝나는지**를 보므로

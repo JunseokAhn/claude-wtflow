@@ -4,10 +4,9 @@
 > 있으면 그쪽이 우선한다. 어디를 보고 무엇이 우선하는지는 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`.
 
 **커밋·이슈·MR 본문, 이 저장소의 문서, 사용자에게 내는 응답**에 공통으로 걸리는 문체.
-**`commit-convention.md`·`issue-convention.md`·`pr-convention.md` 가 여기를 가리킨다 —
-셋 다 사본을 두지 않는다.**
+**`commit-convention.md`·`issue-convention.md`·`pr-convention.md` 가 여기를 가리킨다.**
 
-**검사 지점은 커밋 본문과 응답 둘이다** — 커밋은 `wtflow:commit` 의 커밋 직전 검사,
+**검사 지점은 커밋 본문과 응답 둘이다** — 커밋은 `wtflow:step` 의 커밋 직전 검사,
 응답은 아래 `## 응답의 셀 수 있는 상한` 을 낼 때마다 센다. 문서에는 검사 지점이 없고 쓰는 동안
 걸리는 상시 규칙이다.
 

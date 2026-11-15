@@ -1,6 +1,6 @@
 ---
 name: briefing
-description: 완료·진행 작업을 커밋·diff 기반 구조화 브리핑으로 출력(읽기 전용, 날조 금지). 인자 --mr/--detail/--no-fence. "MR용/작업 브리핑" 요청에. 사용자 호출 + wtflow:auto 가 순회를 마칠 때·wtflow:commit 이 마지막 작업 항목을 닫을 때 자율 호출, MR 본문이 필요한 자리에서는 --mr 로 자율 호출.
+description: 완료·진행 작업을 커밋·diff 기반 구조화 브리핑으로 출력(읽기 전용, 날조 금지). 인자 --mr/--detail/--no-fence. "MR용/작업 브리핑" 요청에. 사용자 호출 + wtflow:auto 가 순회를 마칠 때·wtflow:step 이 마지막 작업 항목을 닫을 때 자율 호출, MR 본문이 필요한 자리에서는 --mr 로 자율 호출.
 allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(ls *), Bash(pwd *), Bash(grep *), Read, Glob, Grep
 ---
 
@@ -8,14 +8,14 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), B
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. `--mr` 이면 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 읽고 `pr-convention.md`(MR 제목·본문 형식)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 4절 최종 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법·diff 에서 뽑는 법)를 따른다. `--mr` 이면 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 읽고 `pr-convention.md`(MR 제목·본문 형식)도 읽는다.**
 
 ## 호출
 
 `/wtflow:briefing [<범위>] [-t <제목>] [--mr] [--no-table] [--detail] [--no-fence]`
 
 - `<범위>` (선택): git revision 범위. 미지정 시 자동 추정
-  - 워크트리면 `<accumulator base>..HEAD` (wtflow:commit accumulator 또는 `origin/develop`/`origin/main` merge-base)
+  - 워크트리면 `<accumulator base>..HEAD` (wtflow:step accumulator 또는 `origin/develop`/`origin/main` merge-base)
   - 그 외 현재 브랜치의 `develop`/`main` 대비 범위
 - `-t <제목>`: 문서 제목. 미지정 시 브랜치명/이슈에서 추론
 - `--mr`: 전체 통합본 대신 **MR description 압축본** — 형식·상한은 `pr-convention.md` 를 따른다 (`### MR description 압축본`)
@@ -27,7 +27,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), B
 
 1. **사실 수집 (날조 금지가 최우선)** — 다음 출처에서만 내용을 채운다:
    - `git log <범위> --pretty` : 커밋 = 작업항목(Step). 커밋 해시·subject 그대로 사용
-   - `git diff --stat <범위>` / `--name-only` : 영향 범위·파일·증감 통계
+   - `git diff --stat <범위>` / `--name-status` / 본문 diff : 최종 설계 개요의 신규·삭제·변경 판정(`design-overview.md` 의 `## diff 에서 구역별 변경을 뽑는 법`)
    - **대화 맥락** : 결정 사항, 고려했지만 안 쓴 대안과 그 이유, 검증 결과
    - 코드/문서(Read·Grep) : 잔존 참조 확인, 의존 전제
    - 추정·일반론으로 빈칸을 메우지 않는다. 근거가 없으면 2번 규칙을 따른다
@@ -42,9 +42,9 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), B
 
 5. **출력만 — 파일 수정·커밋 안 함** — 브리핑 텍스트만 출력(read-only). 사용자가 원하면 별도로 저장
 
-6. **기본: 출력 전체를 한 코드펜스로 감싼다 (raw 복사 호환)** — 브리핑 출력 **전체**(제목·`##`/`###` 헤더·불릿·체크리스트·표 포함)를 **하나의 ` ```markdown ` 코드펜스**로 감싸서 낸다. 이유: 터미널이 마크다운을 렌더하면 복사 시 `##`·표·불릿 구조가 사라진 텍스트만 잡혀 MR·Notion 에서 깨진다. 전체를 펜스로 싸면 터미널이 **raw 마크다운 그대로** 보여줘, 통째로 긁어 붙이면 헤더·표·불릿이 전부 정상 렌더된다.
+6. **기본: 출력 전체를 한 코드펜스로 감싼다 (raw 복사 호환)** — 브리핑 출력 **전체**(제목·`##`/`###` 헤더·불릿·체크리스트·표 포함)를 **하나의 ` ````markdown ` 코드펜스(백틱 4개)**로 감싸서 낸다. 이유: 터미널이 마크다운을 렌더하면 복사 시 `##`·표·불릿 구조가 사라진 텍스트만 잡혀 MR·Notion 에서 깨진다. 전체를 펜스로 싸면 터미널이 **raw 마크다운 그대로** 보여줘, 통째로 긁어 붙이면 헤더·표·불릿이 전부 정상 렌더된다.
    - **표 raw 가독성**: 표는 컬럼을 공백 패딩하고 구분선(`---`)을 컬럼 폭에 맞춰 늘려 정돈된 표처럼 보이게 한다(`|--|` 최소 표기 금지). ※ CJK 문자는 더블폭이라 모노스페이스 완벽 정렬은 한계 — 적당히 패딩(렌더는 어차피 정상).
-   - **내부에 별도 ``` 코드블록을 두지 않는다** — 전체가 한 펜스라 중첩되면 깨진다. 코드 예시가 꼭 필요하면 인라인(`` `...` ``)이나 들여쓰기로.
+   - **안쪽 코드블록은 4절 최종 설계 개요의 ` ```diff ` 하나뿐이다** — 바깥이 백틱 4개라 백틱 3개 블록이 안에서 깨지지 않는다. 그 밖의 코드 예시는 인라인(`` `...` ``)이나 들여쓰기로.
    - **`--no-fence`**: 이 펜스를 제거하고 평범한 마크다운으로 출력 → 터미널에서 렌더되어 정독·검토에 좋다(대신 복사 시 구조 깨질 수 있음). `--mr`·`--detail` 등과 자유 조합.
 
 ## 결정·중단 트리거
@@ -77,8 +77,8 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), B
 ...
    (--detail: 위 각 항목을 `**Step 1 — <subject>** \`<hash>\`` + 하위 `[x]` 체크리스트로)
 
-## 4. 영향 범위
-<모듈/파일 그룹, 신규/삭제, API 변경, 총 N파일 ±증감>
+## 4. 최종 설계 개요   ※ 관계있는 구역이 없으면 이 절을 통째로 내지 않는다(번호는 당기지 않는다)
+<diff 코드블록 — 진입점마다 요청 흐름 하나. + 신규 · - 삭제 · 변경은 - 고치기 전 / + 고친 뒤 두 줄 (design-overview.md 의 ### briefing)>
 
 ## 5. 검증
 - [x] 실제 실행한 검증
@@ -105,7 +105,6 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), B
 
 형식은 전부 `pr-convention.md` 가 갖는다 — 저장소 MR 템플릿 우선 규칙, 템플릿이 없을 때의 기본 템플릿,
 셀 수 있는 상한, UI 가 이미 보여주는 것 금지, 덜어낸 근거를 어디로 가리키나.
-**여기 사본을 두지 않는다** — 두 벌이 되면 한쪽만 고쳐져 어긋난다.
 
 ⚠️ 상한은 **쓰고 나서 세어 본다.** 여기서 세지 않으면 형식을 검사하는 지점이 아예 없다.
 
@@ -119,7 +118,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), B
 
 ## 비고
 
-- 섹션은 작업 성질에 맞게 가감 (인프라 변경 없으면 영향범위 단순화, 결정 없으면 7·8번 생략 등). **틀 강요 < 정확성**
+- 섹션은 작업 성질에 맞게 가감 (관계있는 구역이 없으면 4절 생략, 결정 없으면 7·8번 생략 등). **틀 강요 < 정확성**
 - 표·체크박스·해시는 실제 git/대화에서 — 그럴듯한 채움 금지
 - **자율 호출 자리는 지시다 — 다만 차단 장치는 없다.** description 에 적은 "순회를 마칠 때 / 마지막 작업 항목을 닫을 때 / MR 본문이 필요한 자리" 는 이 스킬을 읽는 쪽이 **지켜야 하는 지시**다. 그와 별개로, 그 밖에서의 호출을 툴 레이어에서 막는 장치는 없다 — 막는 수단은 `disable-model-invocation` 하나뿐이고 그건 자율 호출을 통째로 차단해 자율 순회와 마지막 커밋의 끝맺음을 깨뜨린다. 그래서 쓰지 않는다
 - 자율 호출로 부담이 없는 근거: 이 스킬은 읽기 전용이라 커밋·push·외부 전송이 없다. 잘못 불려도 손실은 출력 길이뿐이다
