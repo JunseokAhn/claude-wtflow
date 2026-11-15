@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈·§4 트레이드오프·§5 이해 퀴즈 — 어느 Step 을 착수 전에 멈출지, 그리고 §10 완료 조건 — 계획 단계에서 1회 묻는다), `learning-direction.md`(§9 커밋 경계·§12 결정 질문)를 읽는다. 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법)와 `precedent-survey.md`(선례 조사 절차)를 읽는다. `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)는 커밋 때 쓰는 것이라 읽지 않는다. **조건부로만 읽는 것 셋** — 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-implementation.md`(§1 예측 퀴즈·§4 트레이드오프·§5 이해 퀴즈 — 어느 Step 을 착수 전에 멈출지, 그리고 §10 완료 조건 — 계획 단계에서 1회 묻는다), `learning-direction.md`(§9 커밋 경계·§12 결정 질문)를 읽는다. 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법)와 `practice-survey.md`(관례 조사 절차)를 읽는다. `learning-postcommit.md`(§7 코드 퀴즈·§11 의도 재확인)는 커밋 때 쓰는 것이라 읽지 않는다. **조건부로만 읽는 것 셋** — 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
 
 ## 작업 문서
 
@@ -230,8 +230,8 @@ disable-model-invocation: true
 1. **키워드 추출** — 작업 정의에서 도메인 명사·함수명·파일명·에러 메시지·클래스명 등
 2. **관련 파일 탐색** — 파일명/경로 패턴은 Glob(`**/*Auth*.kt`), 함수·식별자·에러 메시지는 Grep.
    찾은 파일은 3의 설계 개요 흐름에 노드로 쓴다
-3. **설계 개요 + 선례 대조** — `### 설계 개요`. 관계있는 구역이 없으면 생략하고 4를 건너뛴다
-4. **결정 질문** — 설계 개요에서 `선례 없음`·`충돌` 인 항목만 묻는다(§12 결정 질문). 0개면 묻지 않는다.
+3. **설계 개요 + 관례 대조** — `### 설계 개요`. 관계있는 구역이 없으면 생략하고 4를 건너뛴다
+4. **결정 질문** — 설계 개요에서 `관례 없음`·`관례 충돌` 인 항목만 묻는다(§12 결정 질문). 0개면 묻지 않는다.
    답을 설계 개요에 반영한 뒤 5로 간다 — **Step 표는 확정된 설계 개요에서 나온다**
 5. **Step = 작업 항목** — 한 작업 항목 = 한 Step = 한 mirror 분기, 커밋은 그 안에 누적
    - **작업 항목이 이미 있어도 코드 탐색 결과로 다시 뽑는다**(§9 커밋 경계).
@@ -264,9 +264,9 @@ Step 표보다 먼저 낸다(절차 3). **구역·그리는 법·기호·갈래�
 의 `## 구역`·`## 그리는 법`·`### plan — 갈래를 보이고 고르게 한다` 가 갖는다** — `wtflow:briefing` 의 최종 설계 개요와
 같은 구역·같은 화살표를 써야 해서 한 곳에 둔다. 여기 사본을 두지 않는다.
 
-- **줄 끝마다 선례 판정을 붙인다** — `따름`·`따르지 않음`·`선례 없음`·`충돌`. 찾는 법·판정 기준은
-  `precedent-survey.md` 가 갖는다. plan 의 조사 범위는 **이 이슈가 건드리는 코드 주변**이다
-- **선례를 따르는 항목은 한 줄** — 묻는 것은 `선례 없음`·`충돌` 뿐이다(§12 결정 질문)
+- **줄 끝마다 관례 판정을 붙인다** — `따름`·`따르지 않음`·`관례 없음`·`관례 충돌`. 찾는 법·판정 기준은
+  `practice-survey.md` 가 갖는다. plan 의 조사 범위는 **이 이슈가 건드리는 코드 주변**이다
+- **관례를 따르는 항목은 한 줄** — 묻는 것은 `관례 없음`·`관례 충돌` 뿐이다(§12 결정 질문)
 - **마일스톤에 배정된 이슈** — 계약 6 의 마일스톤 note 에 있는 값(API·페이로드 등)은 그대로 가져오고
   줄 끝에 `계약` 이라 적는다. 묻지 않는다
 - **결정 질문이 있으면 설계 개요는 알림 재개로 낸다**(§1 예측 퀴즈 `### 어디에 두나`) — 설계 개요가 그 질문의 판단 자료다.
