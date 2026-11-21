@@ -17,28 +17,41 @@
 # 사용자가 /rename · claude -n 으로 정한 이름은 건드리지 않는다. 이 훅은 입력마다 돌므로,
 # 덮어쓰면 사용자가 바꾼 이름이 다음 입력에서 되돌아간다.
 #
+# 이름은 그 워크트리에 **들어온** 세션에만 붙인다 — `cd` 로 들르기만 한 세션은 건드리지 않는다(#84).
+# 훅의 cwd 는 셸 cwd 를 따라가서, 다른 일을 하던 세션이 확인차 `cd` 만 해도 이름이 덮였다.
+# 들어온 세션은 둘 중 하나다(둘 다 세션 기록 transcript 에서 읽는다):
+#   - EnterWorktree 로 들어옴 — 마지막 `worktree-state` 줄의 worktreePath 가 지금 워크트리
+#   - 그 워크트리에서 처음 띄움 — 기록에 처음 남은 cwd 가 지금 워크트리 안
+# 기록을 못 읽으면(첫 입력이라 아직 없음 등) 예전처럼 이름을 붙인다.
+#
 # 판정 못 하면 아무것도 내지 않는다(fail-open). UserPromptSubmit 의 stdout 은 모델 컨텍스트에
 # 실리므로 JSON 한 줄 말고는 찍지 않는다.
 set -u
 
 payload=$(cat)
 
-# cwd·현재 세션 이름 추출 — 문자열 이스케이프가 섞이므로 손 파싱하지 않는다.
+# JSON 에서 점 경로(`a.b`) 값 하나를 꺼낸다 — 문자열 이스케이프가 섞이므로 손 파싱하지 않는다.
 if command -v jq >/dev/null 2>&1; then
   parser=jq
-  cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null) || exit 0
-  current=$(printf '%s' "$payload" | jq -r '.session_title // empty' 2>/dev/null) || exit 0
+  jget() { printf '%s' "$1" | jq -r ".$2 // empty" 2>/dev/null; }
 elif command -v python3 >/dev/null 2>&1; then
   parser=python3
-  cwd=$(printf '%s' "$payload" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("cwd") or "")
-except Exception: pass' 2>/dev/null) || exit 0
-  current=$(printf '%s' "$payload" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("session_title") or "")
-except Exception: pass' 2>/dev/null) || exit 0
+  jget() { printf '%s' "$1" | WTFLOW_KEY="$2" python3 -c 'import json,os,sys
+try:
+    v=json.load(sys.stdin)
+    for k in os.environ["WTFLOW_KEY"].split("."): v=v.get(k) if isinstance(v,dict) else None
+    print(v if isinstance(v,str) else "")
+except Exception: pass' 2>/dev/null; }
 else
   exit 0                                   # 파서 없음 → fail-open
 fi
+
+# 물리 경로로 맞춘다 — /tmp 와 /private/tmp 처럼 같은 곳을 다르게 적은 경로를 같게 본다
+phys() { (cd "$1" 2>/dev/null && pwd -P); }
+
+cwd=$(jget "$payload" cwd) || exit 0
+current=$(jget "$payload" session_title) || exit 0
+transcript=$(jget "$payload" transcript_path) || exit 0
 
 [ -n "$cwd" ] && [ -d "$cwd" ] || exit 0
 cd "$cwd" 2>/dev/null || exit 0
@@ -70,6 +83,28 @@ esac
 short=$(git config --get "branch.${branch}.wtflowTitle" 2>/dev/null | head -n 1)
 [ -n "$short" ] || short=$slug
 title="${head}${short}"
+
+# 이 워크트리에 들어온 세션인가 — `cd` 로 들르기만 한 세션이면 이름을 붙이지 않는다
+if [ -n "$transcript" ] && [ -r "$transcript" ]; then
+  top=$(phys "$(git rev-parse --show-toplevel 2>/dev/null)") || exit 0
+  [ -n "$top" ] || exit 0
+
+  state=$(grep '"type":"worktree-state"' "$transcript" 2>/dev/null | tail -n 1)
+  entered=$(jget "$state" worktreeSession.worktreePath)
+  [ -n "$entered" ] && entered=$(phys "$entered")
+
+  first=$(grep -m 1 '"cwd":"' "$transcript" 2>/dev/null)
+  started=$(jget "$first" cwd)
+  [ -n "$started" ] && started=$(phys "$started")
+
+  # 기록이 아직 없으면(첫 입력) 판정하지 않는다 — 예전처럼 이름을 붙인다
+  if [ -n "$entered$started" ]; then
+    case "$started/" in
+      "$top"/*) ;;                           # 이 워크트리에서 처음 띄운 세션
+      *) [ "$entered" = "$top" ] || exit 0 ;; # EnterWorktree 로 들어오지 않았으면 들른 것
+    esac
+  fi
+fi
 
 # 사용자가 정한 이름은 그대로 둔다 — 비었거나 이 훅이 붙인 꼴일 때만 바꾼다
 if [ -n "$current" ]; then
