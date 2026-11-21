@@ -78,7 +78,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), B
    (--detail: 위 각 항목을 `**Step 1 — <subject>** \`<hash>\`` + 하위 `[x]` 체크리스트로)
 
 ## 4. 최종 설계 개요   ※ 관계있는 구역이 없으면 이 절을 통째로 내지 않는다(번호는 당기지 않는다)
-<diff 코드블록 — 진입점마다 요청 흐름 하나. + 신규 · - 삭제 · 변경은 - 고치기 전 / + 고친 뒤 두 줄 (design-overview.md 의 ### briefing)>
+<diff 코드블록 — plan 과 같은 주제 묶음, 묶음 안에 진입점마다 요청 흐름 하나. + 신규 · - 삭제 · 변경은 - 고치기 전 / + 고친 뒤 두 줄 (design-overview.md 의 ### briefing)>
 
 ## 5. 검증
 - [x] 실제 실행한 검증
