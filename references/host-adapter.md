@@ -1,7 +1,7 @@
 # 이슈 호스트 어댑터
 
 이슈를 읽고 쓰는 스킬이 공유하는 규칙. **어느 호스트인지 판별하는 자리를 여기 하나로 둔다.**
-**`issue`·`plan`·`progress`·`step`·`next`·`milestone`·`briefing` 이 시작 전에 읽는다. `merge` 는 `--close` 를 받았을 때만 읽는다.**
+**`issue`·`plan`·`progress`·`step`·`next`·`milestone`·`briefing` 이 시작 전에 읽는다. `merge` 는 `--close` 를 받았을 때만, `mr` 은 이슈 작업일 때만 읽는다.**
 
 브랜치 이름·Step 모델·note 종류은 `worktree-discipline.md`, 커밋 메시지 형식은
 `commit-convention.md` 를 본다.
@@ -71,6 +71,9 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | 이슈 담당자 해제 — 남 | `gh issue edit <N> --remove-assignee <계정>` | `glab issue update <N> --unassign` — 미확인 | 미확인 |
 | 이슈 다시 열기 | `gh issue reopen <N>` | `glab issue reopen <N>` | `tea issue reopen <N>` |
 | 이슈 댓글 달기 | `gh issue comment <N> --body-file <파일>` | `glab issue note <N> -m "$(cat <파일>)"` | `tea comment <N> "$(cat <파일>)"` |
+| 이슈 날짜 조회 — 시작일·마감일 | 없음 — 날짜 칸이 없다 | `glab api "projects/<group>%2F<repo>/issues/<N>"` 의 `start_date`·`due_date` | 미확인 |
+| 이슈 시작일 쓰기 | 없음 | `glab api --method PUT "projects/<group>%2F<repo>/issues/<N>" -f start_date=<YYYY-MM-DD>` — GitLab 19.1 부터 | 미확인 |
+| 이슈 마감일 쓰기 | 없음 | `glab api --method PUT "projects/<group>%2F<repo>/issues/<N>" -f due_date=<YYYY-MM-DD>` | 미확인 |
 | 라벨 목록 | `gh label list` | `glab label list -R <repo>` | `tea label ls` |
 | 이슈 진행 신호 조회 — 상태·담당자·본문·연결 PR | `gh issue view <N> -R <owner>/<repo> --json state,assignees,body,closedByPullRequestsReferences` | `glab api "projects/<group>%2F<repo>/issues/<N>"` + `…/issues/<N>/related_merge_requests` | `tea issue <N> --output json` — 연결 PR 은 미확인 |
 
@@ -89,6 +92,22 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 `body-rewrite.md` 가 갖는다.
 
 - 표에 없는 하는 일(마일스톤 등)은 `## CLI 로 안 되는 것은 API 로 내려간다` 로 간다
+
+## 이슈 날짜 칸 — 있는 호스트에만 쓴다
+
+작업 시작일·종료일을 이슈에 남기는 자리다(`wtflow:plan` 계약 7 · `wtflow:merge` 계약 9 · `wtflow:mr`).
+
+| | 시작일 | 종료일 | 날짜 칸이 없을 때 |
+|---|---|---|---|
+| GitLab | `start_date` | `due_date` — 마감일 칸에 실제로 끝낸 날을 쓴다 | — |
+| GitHub | 없음 | 없음 | **쓰지 않는다** — 담당자 지정·닫힘 시각이 타임라인에 이미 남는다 |
+| Gitea 계열 | 미확인 | 미확인 | 확인 전까지 쓰지 않는다 |
+
+- **날짜만 쓴다** — `YYYY-MM-DD`, 이 PC 의 로컬 날짜. 시각은 쓰지 않는다
+- **시작일은 비었을 때만 쓴다** — 계획으로 정해 둔 시작일, 재플랜·다른 PC 의 plan 이 처음 시작한 날을 덮지 않게
+- **응답에 `start_date` 필드가 없으면 그 인스턴스는 칸을 모르는 것이다**(GitLab 19.1 전) — 시작일 쓰기를 건너뛴다
+- **본문 쓰기가 아니다** — 본문 플래그가 없어 `guard-body-edit.sh` 대상이 아니고 환경변수도 붙이지 않는다
+- **실패해도 그 스킬의 일을 막지 않는다** — 이유 한 줄을 알리고 계획·머지·MR 은 그대로 간다
 
 ## 마일스톤 — 조직 레벨이 있는 호스트와 없는 호스트
 
