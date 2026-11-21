@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 읽고, `pr-convention.md`(MR 제목·본문 형식)를 읽는다. `--rewrite` 면 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(본문 재작성 규율·훅 계약)도 읽는다.** 제목 규칙은 그 문서가 `commit-convention.md` 의 `## Subject` 를 가리키므로, 그것도 같은 순서로 찾는다.
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 읽고, `pr-convention.md`(MR 제목·본문 형식)를 읽는다. `--rewrite` 면 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(본문 재작성 규율·훅 계약)도 읽는다. 이슈 작업이면 `host-adapter.md`(이슈 날짜 칸 — 계약 7)도 읽는다.** 제목 규칙은 그 문서가 `commit-convention.md` 의 `## Subject` 를 가리키므로, 그것도 같은 순서로 찾는다.
 
 작업이 끝난 브랜치를 origin 에 올리고 MR 을 연다. `/wtflow:merge` 와 **방향이 반대다**:
 
@@ -110,6 +110,11 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 7. **이슈가 있으면 `-i <이슈번호>` 를 함께 넘긴다** — MR 과 이슈가 엮이고, `-t` 가 없으면 제목을
    이슈에서 가져온다. `-t` 가 주어지면 그것이 우선한다
    - 라벨을 이슈에서 가져오려면 `--copy-issue-labels` 를 붙인다(`-i` 와 함께만 동작)
+   - **MR 이 만들어지면 그 이슈에 종료일을 남긴다** — MR URL 을 받은 뒤, 계약 12 의 정리 전에.
+     규칙과 명령은 `host-adapter.md` 의 `## 이슈 날짜 칸`
+     - 마감일 칸에 오늘 날짜 — `이슈 마감일 쓰기` 행. 나중에 MR 이 머지돼 호스트가 이슈를 닫아도 다시 쓰지 않는다
+     - 시작일 칸이 비었으면 첫 커밋 날짜 — `git log --reverse --format=%cs '<타깃>..<accumulator>'` 의 첫 줄
+     - MR 을 만들지 않고 끝났으면(계약 4·5·11) 쓰지 않는다. 실패하면 이유 한 줄 — MR 은 그대로다
 
 8. **`--draft` 는 사용자가 줬을 때만.** 임의로 Draft 로 만들지 않는다
 
