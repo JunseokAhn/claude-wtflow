@@ -58,6 +58,8 @@ wtflow가 자동으로 브랜치를 생성합니다.
 | 만들기 | `/wtflow:issue "<설명>"` | `/wtflow:issue --local "<설명>"` — remote 가 없으면 물어봅니다 |
 | 자리 | GitHub·GitLab·Gitea | 메인 체크아웃 `.claude/issues/L<N>.md` (닫으면 `closed/`) — 커밋되지 않습니다 |
 | 브랜치 | `feat/#42-dark-mode` | `feat/#L3-dark-mode` |
+| 마일스톤 | 호스트 마일스톤 | `/wtflow:milestone --local` — 로컬 이슈만 묶고 착수 표는 마일스톤 note 안에 |
+| MR | 호스트 MR | 기본은 로컬 MR — 호스트에 올리려면 `/wtflow:mr --remote` |
 | 보이는 범위 | 팀 전체 | 그 PC 에만 — 공유하려면 `/wtflow:issue --to-host L3` |
 
 예전 이슈 없는 작업(`feat/+dark-mode`)은 이슈를 만든 뒤 `scripts/wtflow-rename-work` 로 이름을 바꿔 옮깁니다.
