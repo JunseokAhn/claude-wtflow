@@ -185,7 +185,7 @@ disable-model-invocation: true
      그런 이슈에는 `## 완료 조건` 섹션을 만들지 않는다
    - **재플랜에서는 이미 있는 조건을 다시 본다**(`plan-replan.md`) — 새로 고르지 않는다
 
-   **답을 받은 뒤 확정한 계획을 진행 메모에 적는다** — 이슈·마일스톤 링크, Step 수, Step 마다 고른 `Na` 개수.
+   **답을 받은 뒤 확정한 계획을 진행 메모에 적는다** — 마일스톤 표기, Step 수, Step 마다 고른 `Na` 개수.
    힌트 줄이 네트워크 없이 이 값을 읽는다. 자리·형식·값의 출처는 `/Users/guru/github/claude-wtflow/references/progress-memo.md`. 묻지 않는다
    - **`git config` 에 적지 않는다** — 워크트리에 들어간 뒤라 공용 `.git/config` 쓰기가 막힌다. 워크트리의 git 디렉토리 안 파일에 쓴다
    - **§9 커밋 경계를 건너뛰었어도 적는다** — Step 표가 확정된 자리가 여기다

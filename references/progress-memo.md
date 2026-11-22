@@ -23,9 +23,7 @@
 ## 형식 — 한 줄에 `키=값`
 
 ```
-issueUrl=https://github.com/<owner>/<repo>/issues/86
 milestone=%2
-milestoneUrl=https://github.com/<owner>/<repo>/milestone/2
 steps=3
 tasks=1=0 2=2 3=0
 done=1
@@ -33,9 +31,7 @@ done=1
 
 | 키 | 값 | 쓰는 자리 | 없으면 |
 |---|---|---|---|
-| `issueUrl` | 이슈 링크 — 호스트는 웹 URL, 로컬 이슈는 `file://<메인 체크아웃>/.claude/issues/L<N>.md` | plan 계약 9 | 이슈 번호를 링크 없이 |
 | `milestone` | 마일스톤 표기 — 호스트 `%<식별자>` · 로컬 `%L<N>` | plan 계약 9 | 마일스톤 칸을 뺌 |
-| `milestoneUrl` | 마일스톤 링크 — 호스트는 웹 URL, 로컬 마일스톤은 note 파일 `file://` | plan 계약 9 | 마일스톤 표기를 링크 없이 |
 | `steps` | 작업 항목 수 | plan 계약 9 | `Step <지금>` 만 (전체 수 없음) |
 | `tasks` | Step 마다 예정 커밋 수(`Na` 하위 작업 수) — `<Step>=<수>` 를 공백으로 | plan 계약 9 | `commit <현재>` 만 |
 | `done` | 닫은 Step 번호 — 공백으로 | step 계약 6 | 전부 진행 중으로 |
@@ -48,20 +44,18 @@ done=1
 
 ## 값의 출처
 
-| 키 | 호스트 이슈 | 로컬 이슈 |
-|---|---|---|
-| `issueUrl` | 계약 1 의 이슈 조회 응답 — GitHub `url` · GitLab `web_url` | 메인 체크아웃 경로 + `.claude/issues/L<N>.md` |
-| `milestone`·`milestoneUrl` | 계약 6b 의 마일스톤 배정 — 링크는 note 머리의 `web_url`, note 가 없으면 GitHub `<저장소 URL>/milestone/<number>` · GitLab 마일스톤 응답 `web_url` | `view L<N> --milestone` 의 `L<M>` — 링크는 그 note 파일 |
-
-- **응답에 없는 값을 지어내지 않는다** — 링크를 못 구하면 그 줄을 쓰지 않는다. 힌트 줄은 링크 없이 글자만 보인다
-- **마일스톤 배정이 없으면 두 줄 다 쓰지 않는다.** 재플랜에서 배정이 풀렸으면 그 줄을 지운다
+- **`milestone`** — plan 계약 6b 의 마일스톤 배정. 호스트 마일스톤은 `%<식별자>`, 로컬 이슈는 `view L<N> --milestone` 의 `L<M>` 으로 `%L<M>`
+- **마일스톤 배정이 없으면 쓰지 않는다.** 재플랜에서 배정이 풀렸으면 그 줄을 지운다
+- **이슈 번호는 적지 않는다** — 힌트 줄이 브랜치 이름(`/#<N>-`·`/#L<N>-`)에서 읽는다
+- **링크는 두지 않는다** — 힌트 줄은 엔진 줄 끝 글자(tail)로만 붙어 링크를 걸 수 없다(2.1.330).
+  링크를 걸려고 줄을 직접 그리면 진행 표시가 아랫줄로 밀렸다
 
 ## 쓰는 때
 
 | 때 | 키 |
 |---|---|
-| plan — Step 표와 `Na` 분할이 확정된 뒤(계약 9, §9 커밋 경계 답 뒤) | `issueUrl`·`milestone`·`milestoneUrl`·`steps`·`tasks` |
-| 재플랜 — 델타 plan 표가 확정된 뒤 | 위 다섯 키를 다시 — 전체 수·예정 커밋 수가 바뀌었을 수 있다. `done` 은 건드리지 않는다 |
+| plan — Step 표와 `Na` 분할이 확정된 뒤(계약 9, §9 커밋 경계 답 뒤) | `milestone`·`steps`·`tasks` |
+| 재플랜 — 델타 plan 표가 확정된 뒤 | 위 세 키를 다시 — 전체 수·예정 커밋 수가 바뀌었을 수 있다. `done` 은 건드리지 않는다 |
 | step — 작업 항목을 닫을 때(계약 6) | `done` 에 그 Step 번호를 더한다 |
 
 - **닫는 커밋에서만 `done` 을 쓴다** — 닫기 전 커밋은 그 Step 이 진행 중이다
