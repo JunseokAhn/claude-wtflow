@@ -11,10 +11,14 @@
 **두 note 에 공통으로 걸린다.** 진행 상태를 적는 순간 `wtflow:step` 이 항목을 닫을 때 참조하는
 이슈 체크박스와 어긋나 엉뚱한 항목이 체크된다.
 
+**예외는 로컬 마일스톤(`L<N>`)의 `## 진행 순서` 절 하나다** — 착수 표를 게시할 호스트 설명이 없어 note 가 그 자리를 맡는다.
+그 절은 `wtflow:milestone` 의 `## 착수 표` 가 매번 다시 만드는 출력이라 손으로 적지 않고, 판정에 읽지도 않는다 —
+상태는 여전히 이슈 체크박스·`closed/` 에서 나온다(`wtflow:milestone` 의 `### 설명에 게시`)
+
 | 정보 | 진실원 | note 에 적나 |
 |---|---|---|
 | Step 진행·완료·진행률 | 이슈 체크박스 + mirror 분기 `-00N` | ❌ |
-| Step 번호·작업 항목·Step 제목 | 이슈 본문(이슈 없는 작업이면 mirror 분기) | ❌ 마일스톤 note 만 번호 참조 |
+| Step 번호·작업 항목·Step 제목 | 이슈 본문(로컬 이슈면 그 파일) | ❌ 마일스톤 note 만 번호 참조 |
 | 이슈 제목·open/closed | 호스트 | △ 대조용, 어긋나면 호스트가 이김 |
 | 페이로드·타입·에러코드·호출 순서 | **note** | ✅ 본체 |
 | 이슈 간 의존 순서 | **마일스톤 note** | ✅ 어느 호스트에도 없는 정보 |
@@ -55,9 +59,9 @@ created: 2026-08-18             # 상대날짜 금지 — 낡음을 판단하는
 ```markdown
 ---
 milestone: <호스트에 등록된 제목 그대로>
-host: github | gitlab | gitea
+host: github | gitlab | gitea | local   # local = 로컬 마일스톤 — web_url·milestone_id 생략
 milestone_id: <글로벌 id>      # GitLab 전용, 이슈 배정용 (iid 아님). 다른 호스트는 생략
-ref: <경로에 쓴 식별자>        # GitLab iid / GitHub number / Gitea id
+ref: <경로에 쓴 식별자>        # GitLab iid / GitHub number / Gitea id / 로컬 L<N>
 group: <group path>
 repos: [<repo>, …]            # 조직 레벨이 없는 호스트에서 같은 제목을 나눠 가진 저장소들
 web_url: <마일스톤 URL>

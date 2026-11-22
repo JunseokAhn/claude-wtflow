@@ -17,8 +17,8 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
 
 ```
   /wtflow:milestone  여러 이슈에 걸친 큰 작업단위의 공통 계약 작성 + 이슈 분할 생성 ( wtflow:issue의 오케스트레이터)
-  /wtflow:issue      3~5개의 작업항목을 포함한 이슈를 생성
-  /wtflow:plan -N    이슈번호를 받아 작업계획 수립
+  /wtflow:issue      3~5개의 작업항목을 포함한 이슈를 생성 (--local : 호스트 대신 로컬 이슈 #L<N>, --to-host L<N> : 로컬 이슈를 호스트로)
+  /wtflow:plan N     이슈번호(42 · L3)를 받아 작업계획 수립 — 작업 설명을 주면 이슈부터 만든다
   /wtflow:step N     N번째 작업 항목 하나를 구현·검증·커밋
   /wtflow:next       남은 첫 작업 항목 하나를 구현·검증·커밋
   /wtflow:auto       작업계획을 태스크단위로 전부 실행 및 단위별 커밋
@@ -46,6 +46,23 @@ wtflow가 자동으로 브랜치를 생성합니다.
 | 작업항목3 | `feat/#1-wtflow-intro` | `feat/#1-wtflow-intro-003` | commit4<br>commit5 |
 
 작업 브랜치에서 입력하면 세션 이름이 `#<이슈번호>-<작업 이름>` 으로 붙습니다. iTerm 탭에도 띄우려면 프로필 설정 General → Title 의 "Applications in terminal may change the title" 을 켜 주세요.
+
+
+## 로컬 이슈
+
+모든 작업은 이슈에서 시작합니다. GitHub·GitLab·Gitea 를 쓰지 않는 저장소나 호스트에 올리기 이른 작업은
+로컬 이슈 `#L<N>` 으로 같은 흐름(체크박스·완료 조건·재플랜)을 탑니다.
+
+| | 호스트 이슈 | 로컬 이슈 |
+|---|---|---|
+| 만들기 | `/wtflow:issue "<설명>"` | `/wtflow:issue --local "<설명>"` — remote 가 없으면 물어봅니다 |
+| 자리 | GitHub·GitLab·Gitea | 메인 체크아웃 `.claude/issues/L<N>.md` (닫으면 `closed/`) — 커밋되지 않습니다 |
+| 브랜치 | `feat/#42-dark-mode` | `feat/#L3-dark-mode` |
+| 마일스톤 | 호스트 마일스톤 | `/wtflow:milestone --local` — 로컬 이슈만 묶고 착수 표는 마일스톤 note 안에 |
+| MR | 호스트 MR | 기본은 로컬 MR — 호스트에 올리려면 `/wtflow:mr --remote` |
+| 보이는 범위 | 팀 전체 | 그 PC 에만 — 공유하려면 `/wtflow:issue --to-host L3` |
+
+예전 이슈 없는 작업(`feat/+dark-mode`)은 이슈를 만든 뒤 `scripts/wtflow-rename-work` 로 이름을 바꿔 옮깁니다.
 
 
 ## 확인 질문

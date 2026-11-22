@@ -1,7 +1,7 @@
 ---
 name: next
 description: 번호 없이 남은 첫 작업 항목 하나를 wtflow:step 으로 진행(구현→검증→로컬 커밋 후 멈춤). 인자 --manual/--push/--no-test/--no-quiz. "다음 거 진행/다음 작업 해줘/이어서 하나만" 요청과, 스킬 밖 커밋 뒤 훅이 안내할 때 호출. 다중 Step 순회는 wtflow:auto.
-allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Read
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Read
 disable-model-invocation: false
 ---
 
@@ -25,15 +25,10 @@ disable-model-invocation: false
 1. **워크트리 안이어야 한다** — 밖이면 멈추고 `/wtflow:plan` 을 먼저 안내한다
 2. **남은 첫 작업 항목을 고른다** — 작업 항목이 어디 사는지는 accumulator 이름이 정한다(`worktree-discipline.md`)
 
-   | | 작업 항목 목록 | 남은 첫 항목 |
-   |---|---|---|
-   | 이슈 작업 (`/#<N>`) | 이슈 본문 `작업 항목` 체크리스트 | 위에서부터 첫 `- [ ]` 줄의 번호 |
-   | 이슈 없는 작업 (`/+<slug>`) | 이 세션의 plan 출력 | mirror `-<NNN>` 이 없는 첫 Step |
-
-   - **이슈 작업에서 진행 중인 Step 이 있으면 그것을 고른다** — 첫 `- [ ]` 의 mirror 가 이미 있으면 그 항목은
+   - 이슈 본문 `작업 항목` 체크리스트(로컬 이슈면 그 파일)에서 **위에서부터 첫 `- [ ]` 줄의 번호**
+   - **진행 중인 Step 이 있으면 그것을 고른다** — 첫 `- [ ]` 의 mirror 가 이미 있으면 그 항목은
      시작됐다가 안 닫힌 것이라, 새 항목보다 먼저 마저 한다. 고른 결과는 같다(같은 번호다)
-   - 이슈 없는 작업에서 세션이 끊겨 plan 출력이 없으면 고를 근거가 없다 → 멈추고 `/wtflow:plan` 을 다시 돌리라고 안내한다.
-     mirror 분기는 이미 시작한 Step 만 알려주지 남은 항목을 알려주지 못한다
+   - **accumulator 가 `/+<slug>` 면 멈추고 이전을 안내한다** — 예전 이슈 없는 작업이다(`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
 3. **고른 번호를 한 줄로 알리고 위임한다** — `▸ 다음 작업 항목: Step <N> — <항목 요약>` 뒤 `/wtflow:step <N> [인자]`.
    묻지 않는다 — 고르는 규칙이 하나라 사용자가 정할 것이 없다
 4. **남은 항목이 없으면 진행하지 않는다** — `작업 항목이 모두 끝났습니다` 와 `${CLAUDE_PLUGIN_ROOT}/references/next-steps.md` 의 다음 단계 블록을 낸다

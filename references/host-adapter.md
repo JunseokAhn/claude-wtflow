@@ -6,16 +6,21 @@
 브랜치 이름·Step 모델·note 종류은 `worktree-discipline.md`, 커밋 메시지 형식은
 `commit-convention.md` 를 본다.
 
-## 판별은 remote 주소 하나로 — 묻지 않는다
+## 판별은 번호 → remote 주소 순서로 — 묻지 않는다
 
-`git remote get-url origin` 의 호스트 부분만 본다. `-R <repo>` 처럼 다른 저장소를 명시받았으면
-그 주소로 판별한다.
+**먼저 이슈 번호를 본다.** 번호가 `L<N>`(인자 `L12`·`#L12`, 브랜치 `<prefix>/#L<N>-<slug>`)이면
+remote 와 상관없이 **로컬 이슈**다 — 아래 `## 로컬 이슈`. 호스트 저장소에서도 로컬 이슈를 쓸 수 있어서
+remote 를 먼저 보면 로컬 이슈 작업이 호스트 CLI 로 새어 나간다.
+
+번호가 정수면 `git remote get-url origin` 의 호스트 부분만 본다. `-R <repo>` 처럼 다른 저장소를
+명시받았으면 그 주소로 판별한다.
 
 | remote 호스트 | 호스트 | CLI |
 |---|---|---|
 | `github.com` | GitHub | `gh` |
 | `gitlab.com` | GitLab | `glab` |
 | Gitea·Forgejo·Codeberg | Gitea 계열 | `tea` |
+| remote 없음 | 호스트 없음 | 이슈를 만들 때만 「로컬 이슈로 만들까요」 를 묻는다 — `## 로컬 이슈` |
 | 그 외 | 판별 실패 | 아래 `## 판별이 안 되면 묻는다` |
 
 - **자체호스팅은 주소만으로 판별하지 못한다.** `gitlab.example.com` 처럼 이름에 단서가 있으면 그걸 쓴다
@@ -24,7 +29,7 @@
 
 ## 판별이 안 되면 묻는다 — CLI 를 하나씩 시험하지 않는다
 
-주소에 단서가 없으면 사용자에게 어느 호스트인지 묻고 멈춘다.
+주소에 단서가 없으면 사용자에게 어느 호스트인지 묻고 멈춘다 — 로컬 이슈는 보기에 넣지 않는다(`--local` 로만 켠다).
 `gh` → 실패 → `glab` → 실패 → `tea` 순으로 찔러보지 않는다.
 
 **Why:** 실패한 호출이 남기는 것이 호스트마다 다르다. 조회는 대개 무해하지만 생성·수정이
@@ -61,21 +66,21 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 
 각 스킬 본문에 한 호스트의 명령을 박아두지 않는다. **하는 일(왼쪽 열)로 찾아 이 표에서 꺼낸다.**
 
-| 하는 일 | GitHub (`gh`) | GitLab (`glab`) | Gitea (`tea`) |
-|---|---|---|---|
-| 이슈 본문·제목 조회 | `gh issue view <N> --json body,title` | `glab issue view <N> --output json` | `tea issue <N> --output json` |
-| 이슈 생성 | `gh issue create -t … -l … -F <파일>` | `glab issue create -t … -l … -d "…"` | `tea issue create -t … -l …` |
-| 이슈 본문 쓰기 | `gh issue edit <N> --body-file <파일>` | `glab issue update <N> -d "$(cat <파일>)"` | `tea issue edit <N>` |
-| 이슈 닫기 | `gh issue close <N>` | `glab issue close <N>` | `tea issue close <N>` |
-| 이슈 담당자 지정 — 자기 | `gh issue edit <N> --add-assignee @me` | `glab issue update <N> --assignee <사용자>` — 사용자 이름은 `glab api user` 의 `username`, 미확인 | `tea issues edit <N> --add-assignees <사용자>` — 미확인 |
-| 이슈 담당자 해제 — 남 | `gh issue edit <N> --remove-assignee <계정>` | `glab issue update <N> --unassign` — 미확인 | 미확인 |
-| 이슈 다시 열기 | `gh issue reopen <N>` | `glab issue reopen <N>` | `tea issue reopen <N>` |
-| 이슈 댓글 달기 | `gh issue comment <N> --body-file <파일>` | `glab issue note <N> -m "$(cat <파일>)"` | `tea comment <N> "$(cat <파일>)"` |
-| 이슈 날짜 조회 — 시작일·마감일 | 없음 — 날짜 칸이 없다 | `glab api "projects/<group>%2F<repo>/issues/<N>"` 의 `start_date`·`due_date` | 미확인 |
-| 이슈 시작일 쓰기 | 없음 | `glab api --method PUT "projects/<group>%2F<repo>/issues/<N>" -f start_date=<YYYY-MM-DD>` — GitLab 19.1 부터 | 미확인 |
-| 이슈 마감일 쓰기 | 없음 | `glab api --method PUT "projects/<group>%2F<repo>/issues/<N>" -f due_date=<YYYY-MM-DD>` | 미확인 |
-| 라벨 목록 | `gh label list` | `glab label list -R <repo>` | `tea label ls` |
-| 이슈 진행 신호 조회 — 상태·담당자·본문·연결 PR | `gh issue view <N> -R <owner>/<repo> --json state,assignees,body,closedByPullRequestsReferences` | `glab api "projects/<group>%2F<repo>/issues/<N>"` + `…/issues/<N>/related_merge_requests` | `tea issue <N> --output json` — 연결 PR 은 미확인 |
+| 하는 일 | GitHub (`gh`) | GitLab (`glab`) | Gitea (`tea`) | 로컬 (`wtflow-local-issue`) |
+|---|---|---|---|---|
+| 이슈 본문·제목 조회 | `gh issue view <N> --json body,title` | `glab issue view <N> --output json` | `tea issue <N> --output json` | `wtflow-local-issue view L<N>` — `--body`·`--title` 로 한 칸만 |
+| 이슈 생성 | `gh issue create -t … -l … -F <파일>` | `glab issue create -t … -l … -d "…"` | `tea issue create -t … -l …` | `wtflow-local-issue new -t … -l … -F <파일>` — 만든 번호 `L<N>` 한 줄 |
+| 이슈 본문 쓰기 | `gh issue edit <N> --body-file <파일>` | `glab issue update <N> -d "$(cat <파일>)"` | `tea issue edit <N>` | `wtflow-local-issue edit L<N> -F <파일>` |
+| 이슈 닫기 | `gh issue close <N>` | `glab issue close <N>` | `tea issue close <N>` | `wtflow-local-issue close L<N>` — `closed/` 로 이동 |
+| 이슈 담당자 지정 — 자기 | `gh issue edit <N> --add-assignee @me` | `glab issue update <N> --assignee <사용자>` — 사용자 이름은 `glab api user` 의 `username`, 미확인 | `tea issues edit <N> --add-assignees <사용자>` — 미확인 | 없음 — 이 PC 에만 있어 담당자가 늘 자기다 |
+| 이슈 담당자 해제 — 남 | `gh issue edit <N> --remove-assignee <계정>` | `glab issue update <N> --unassign` — 미확인 | 미확인 | 없음 |
+| 이슈 다시 열기 | `gh issue reopen <N>` | `glab issue reopen <N>` | `tea issue reopen <N>` | `wtflow-local-issue reopen L<N>` |
+| 이슈 댓글 달기 | `gh issue comment <N> --body-file <파일>` | `glab issue note <N> -m "$(cat <파일>)"` | `tea comment <N> "$(cat <파일>)"` | 없음 |
+| 이슈 날짜 조회 — 시작일·마감일 | 없음 — 날짜 칸이 없다 | `glab api "projects/<group>%2F<repo>/issues/<N>"` 의 `start_date`·`due_date` | 미확인 | 없음 — 날짜 칸은 `created` 하나 |
+| 이슈 시작일 쓰기 | 없음 | `glab api --method PUT "projects/<group>%2F<repo>/issues/<N>" -f start_date=<YYYY-MM-DD>` — GitLab 19.1 부터 | 미확인 | 없음 |
+| 이슈 마감일 쓰기 | 없음 | `glab api --method PUT "projects/<group>%2F<repo>/issues/<N>" -f due_date=<YYYY-MM-DD>` | 미확인 | 없음 |
+| 라벨 목록 | `gh label list` | `glab label list -R <repo>` | `tea label ls` | 없음 — 라벨을 자유롭게 적는다 |
+| 이슈 진행 신호 조회 — 상태·담당자·본문·연결 PR | `gh issue view <N> -R <owner>/<repo> --json state,assignees,body,closedByPullRequestsReferences` | `glab api "projects/<group>%2F<repo>/issues/<N>"` + `…/issues/<N>/related_merge_requests` | `tea issue <N> --output json` — 연결 PR 은 미확인 | `wtflow-local-issue view L<N> --state` + `--body` — 연결 PR 없음 |
 
 ⚠️ **응답 필드 이름이 다르다 — 명령만 갈아끼우면 깨진다:**
 
@@ -83,6 +88,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 |---|---|---|
 | GitHub | **`body`** | `number` |
 | GitLab | **`description`** | `iid` |
+| 로컬 | **`view --body`** 출력 — JSON 이 아니다 | `L<N>` — 정수가 아니다 |
 
 `gh issue view <N> --json description` 은 존재하지 않는 필드라 그 자리에서 실패한다.
 `gh` 의 `--json` 은 필드를 **명시해야** 하고(`--output json` 처럼 통째로 주지 않는다),
@@ -93,6 +99,34 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 
 - 표에 없는 하는 일(마일스톤 등)은 `## CLI 로 안 되는 것은 API 로 내려간다` 로 간다
 
+## 로컬 이슈 — 호스트 없이 쓰는 이슈
+
+**이슈를 호스트에 두지 않는 저장소도 이슈 작업과 같은 흐름을 타게 하는 자리다.** 번호가 `L<N>` 인 이슈는
+메인 체크아웃의 `.claude/issues/L<N>.md` 파일 하나이고, 읽고 쓰는 길은 스크립트 하나다:
+
+```
+${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reopen|list> …
+```
+
+| | |
+|---|---|
+| 파일 자리 | 메인 체크아웃 `.claude/issues/` — 워크트리에서 불러도 같은 곳. 닫힌 이슈는 `closed/` |
+| 번호 | `#L<N>` — 다음 번호는 `.claude/issues/`·`closed/` 를 함께 본 최댓값 + 1 |
+| 파일 꼴 | 머리(`issue`·`title`·`labels`·`created`) + 이슈 템플릿과 같은 본문 |
+| 커밋 제외 | 처음 쓸 때 `.git/info/exclude` 에 `.claude/issues/` 를 더한다 — 저장소 `.gitignore` 는 그대로 |
+| 보이는 범위 | **그 PC 에만 있다** — 팀원이 못 본다. 공유가 필요하면 `/wtflow:issue --to-host L<N>` 으로 호스트 이슈로 옮긴다 — 작업 이름·경로도 새 번호로 바뀐다 |
+
+- **파일을 Read·Edit·Write 로 직접 다루지 않는다** — 번호 매기기·`closed/` 이동·exclude 가 매번 같아야 하고,
+  본문 쓰기는 본문 차단 훅이 지켜야 한다. 훅은 Bash 명령만 본다(`hooks/hooks.json` 의 `PreToolUse` matcher)
+- **본문 쓰기는 호스트와 같은 계약이다** — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`(재작성) 을 붙이고 그 경로는 `wtflow:issue --rewrite` 하나다
+- **체크박스는 `edit` 가 아니라 `check` 로 켠다** — `check L<N> <k>` 는 `## 작업 항목` 의 k 번째, `--section "완료 조건"` 이면
+  그 섹션의 k 번째 한 줄만 켠다. 한 줄만 바꾸는 명령이라 센티넬이 필요 없다
+- **표의 `없음` 칸은 건너뛰는 것이 정상 경로다** — 담당자·날짜·댓글이 없다. 경고하지 않는다
+- **마일스톤은 로컬 마일스톤에만 배정한다** — `wtflow-local-issue milestone L<N> L<M>`(`## 마일스톤`). 호스트 마일스톤에는 못 넣는다
+- **로컬은 `--local` 로 켠다** — `/wtflow:issue --local` 이면 호스트가 있어도 묻지 않고 로컬이다.
+  묻는 것은 remote 가 아예 없을 때 하나뿐이다. 번호를 받은 뒤의 스킬은 번호만 보고 판별한다
+- **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 계약 7)
+
 ## 이슈 날짜 칸 — 있는 호스트에만 쓴다
 
 작업 시작일·종료일을 이슈에 남기는 자리다(`wtflow:plan` 계약 7 · `wtflow:merge` 계약 9 · `wtflow:mr`).
@@ -102,6 +136,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | GitLab | `start_date` | `due_date` — 마감일 칸에 실제로 끝낸 날을 쓴다 | — |
 | GitHub | 없음 | 없음 | **쓰지 않는다** — 담당자 지정·닫힘 시각이 타임라인에 이미 남는다 |
 | Gitea 계열 | 미확인 | 미확인 | 확인 전까지 쓰지 않는다 |
+| 로컬 이슈 | 없음 | 없음 | **쓰지 않는다** — 커밋 시각이 이미 남는다 |
 
 - **날짜만 쓴다** — `YYYY-MM-DD`, 이 PC 의 로컬 날짜. 시각은 쓰지 않는다
 - **시작일은 비었을 때만 쓴다** — 계획으로 정해 둔 시작일, 재플랜·다른 PC 의 plan 이 처음 시작한 날을 덮지 않게
@@ -118,6 +153,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | GitLab | 그룹 **또는** 프로젝트 | ✅ 그룹 마일스톤 | `id`(글로벌) · `iid`(프로젝트 안 번호) |
 | GitHub | 저장소만 | ❌ **조직 레벨이 없다** | `number` |
 | Gitea 계열 | 저장소만 | ❌ | `id` |
+| 로컬 | **로컬 마일스톤** — note 하나(`_milestone/L<N>-<slug>.md`). 로컬 이슈 머리의 `milestone` 칸으로 배정 | ❌ — 그 저장소의 로컬 이슈만 | `L<N>` |
 
 **조직 레벨이 없는 호스트에서는 저장소 마일스톤으로 내리고, 여러 저장소를 묶는 일은 마일스톤 note 가 맡는다.**
 
@@ -129,9 +165,11 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 
 **note 경로에 쓰는 식별자도 다르다** — `~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`:
 
-| GitLab | GitHub | Gitea |
-|---|---|---|
-| `iid` | `number` | `id` |
+| GitLab | GitHub | Gitea | 로컬 |
+|---|---|---|---|
+| `iid` | `number` | `id` | `L<N>` — 로컬 이슈 `view L<N> --milestone` |
+
+- **로컬 마일스톤은 remote 가 없으면 `<group>` 자리에 저장소 폴더 이름을 쓴다** — 메인 체크아웃 폴더 이름
 
 이슈 조회 응답에서 마일스톤 객체를 꺼낼 때 이 이름으로 읽는다. **`iid` 를 GitHub 응답에서 찾으면
 비어 있고, 그러면 마일스톤이 없는 것으로 잘못 판정한다.**
@@ -146,6 +184,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | GitLab 프로젝트 | `glab api --method PUT "projects/<group>%2F<repo>/milestones/<id>" -F description=@<파일>` | 렌더 | 렌더 |
 | GitHub | `gh api --method PATCH repos/<owner>/<repo>/milestones/<number> -F description=@<파일>` | 렌더 | **안 됨** — 코드 블록으로 보임 |
 | Gitea | `PATCH /api/v1/repos/<owner>/<repo>/milestones/<id>` (`description`) | 미확인 | 미확인 |
+| 로컬 | note 의 `## 진행 순서` 절을 바꾼다 — Edit 도구, 락 안에서(`note-lock.md`) | — | — |
 
 - **조직 레벨이 없는 호스트는 `repos:` 의 저장소마다 갱신한다** — 같은 제목의 마일스톤이 저장소마다 따로 있다
 - **미확인 칸이 있는 호스트에 게시하면** 게시 뒤 마일스톤 URL 을 주고 표로 보이는지 확인을 청한다.

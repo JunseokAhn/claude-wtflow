@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# wtflow-rename-work — 작업 하나의 이름을 통째로 바꾼다: accumulator · mirror(-NNN) · 스쿼시(-squash) · 워크트리 경로
+#
+# 사용법: wtflow-rename-work <옛 accumulator> <새 accumulator>
+#   예)  wtflow-rename-work 'feat/+dark-mode'     'feat/#L3-dark-mode'   # 예전 +slug 작업을 로컬 이슈로
+#        wtflow-rename-work 'feat/#L3-dark-mode'  'feat/#95-dark-mode'   # 로컬 이슈를 호스트 이슈로
+#
+# 이슈 번호가 바뀌는 자리는 둘이다 — 예전 이슈 없는 작업(+slug)을 이슈로 옮길 때, 로컬 이슈를 호스트 이슈로
+# 옮길 때. 둘 다 작업물·커밋은 그대로 두고 이름만 바꾼다. 하나씩 손으로 바꾸면 mirror 하나만 빠져도
+# Step 귀속이 끊기고, 경로가 옛 번호로 남는다.
+#
+# - 브랜치 메모(branch.<이름>.wtflowTitle)는 git branch -m 이 따라 옮긴다 — 세션 이름은 다음 입력부터 바뀐다
+# - 워크트리 경로는 새 이름의 규칙(.claude/worktrees/<N>-<slug>)으로 옮긴다
+#   - 지금 셸이 그 워크트리 안이면 옮기지 않는다 — 세션의 작업 디렉토리가 사라진다.
+#     브랜치 이름만 바꾸고, 밖에서 돌릴 명령을 찍고 종료 3 으로 끝낸다
+# - origin 은 건드리지 않는다. 이미 push 한 mirror 가 있으면 원격의 옛 이름은 그대로 남는다
+#
+# 종료 코드 : 0 다 바꿈 · 1 실패(아무것도 안 바꿈) · 2 사용법 · 3 브랜치는 바꿨고 경로는 밖에서 옮겨야 함
+
+set -uo pipefail
+
+die() { printf 'wtflow-rename-work: %s\n' "$*" >&2; exit 1; }
+
+old=${1:-}; new=${2:-}
+if [ -z "$old" ] || [ -z "$new" ]; then
+  sed -n '3,6p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2
+fi
+
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "git 저장소 안에서 실행하세요."
+main_root=$(dirname "$common_dir")
+
+ref_exists() { git show-ref --verify --quiet "refs/heads/$1"; }
+
+case "$new" in
+  */\#*-?*) ;;
+  *) die "새 이름은 <prefix>/#<N>-<slug> 꼴이어야 합니다: $new" ;;
+esac
+printf '%s' "$new" | grep -Eq -- '-([0-9]{3}|squash)$' && die "새 이름이 -NNN·-squash 로 끝나면 accumulator 로 안 읽힙니다: $new"
+ref_exists "$old" || die "옛 accumulator 가 없습니다: $old"
+
+# 옛 이름에 딸린 것 — mirror 와 스쿼시
+tails=$(git for-each-ref --format='%(refname:short)' "refs/heads/${old}-*" \
+  | while IFS= read -r b; do printf '%s\n' "${b#"$old"}"; done \
+  | grep -E -- '^-([0-9]{3}|squash)$' || true)
+
+# 새 이름이 하나라도 이미 있으면 아무것도 안 바꾼다 — 반쯤 바뀐 상태가 가장 나쁘다
+ref_exists "$new" && die "새 이름이 이미 있습니다: $new"
+while IFS= read -r t; do
+  [ -n "$t" ] || continue
+  ref_exists "${new}${t}" && die "새 이름이 이미 있습니다: ${new}${t}"
+done <<< "$tails"
+
+# 워크트리 — 옛 accumulator 를 체크아웃한 것
+wt_old=$(git worktree list --porcelain | awk -v b="refs/heads/$old" '
+  /^worktree /{p=substr($0,10)} $0=="branch " b {print p; exit}')
+
+rest=${new#*/}; rest=${rest#\#}
+wt_new="$main_root/.claude/worktrees/$rest"
+if [ -n "$wt_old" ] && [ "$wt_old" != "$wt_new" ] && [ -e "$wt_new" ]; then
+  die "옮길 경로가 이미 있습니다: $wt_new"
+fi
+
+# 이름 바꾸기 — 딸린 것부터, accumulator 는 마지막
+while IFS= read -r t; do
+  [ -n "$t" ] || continue
+  git branch -m "${old}${t}" "${new}${t}" || die "${old}${t} 이름을 못 바꿨습니다 — 앞에서 바꾼 것은 그대로입니다."
+  printf '바꿈: %s → %s\n' "${old}${t}" "${new}${t}"
+done <<< "$tails"
+git branch -m "$old" "$new" || die "$old 이름을 못 바꿨습니다 — mirror 는 이미 새 이름입니다."
+printf '바꿈: %s → %s\n' "$old" "$new"
+
+[ -n "$wt_old" ] || { echo "워크트리 없음 — 경로는 옮길 것이 없습니다."; exit 0; }
+[ "$wt_old" = "$wt_new" ] && exit 0
+case "$wt_old" in "$main_root"/.claude/worktrees/*) ;; *) echo "워크트리가 .claude/worktrees/ 밖이라 경로는 그대로 둡니다: $wt_old"; exit 0 ;; esac
+
+here=$(pwd -P)
+wt_old_p=$(cd "$wt_old" 2>/dev/null && pwd -P)
+case "$here/" in
+  "$wt_old_p"/*)
+    printf '경로는 옮기지 않았습니다 — 지금 셸이 그 워크트리 안입니다. 워크트리 밖에서:\n  git worktree move %s %s\n' "$wt_old" "$wt_new"
+    exit 3 ;;
+esac
+git worktree move "$wt_old" "$wt_new" || die "워크트리를 못 옮겼습니다 — 브랜치 이름은 이미 바뀌었습니다: git worktree move $wt_old $wt_new"
+printf '옮김: %s → %s\n' "$wt_old" "$wt_new"
