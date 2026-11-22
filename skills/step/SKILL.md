@@ -109,8 +109,8 @@ disable-model-invocation: false
    미달이 있어도 그 항목을 켠다. 항목은 작업을 했는지, 조건은 동작이 확인됐는지를 기록한다.
    `## 완료 조건` 섹션이 없으면 대상 없음이라 그냥 넘어간다(경고 아님).
 
-   **닫은 Step 번호를 브랜치 메모 `wtflowDone` 에 더한다** — 힌트 줄이 이 칸으로 `완료` 를 보인다.
-   체크박스 동기화가 실패해도 쓴다 — 로컬 기록이다(`/Users/guru/github/claude-wtflow/references/branch-memo.md`)
+   **닫은 Step 번호를 진행 메모의 `done` 에 더한다** — 힌트 줄이 이 값으로 `완료` 를 보인다.
+   체크박스 동기화가 실패해도 쓴다 — 로컬 기록이다(`/Users/guru/github/claude-wtflow/references/progress-memo.md`)
 
 7. **요약 출력** — 변경 파일 stat / commit hash / 새 브랜치명 / viewing 브랜치 전진 결과 / 테스트 결과 / push 여부 / **체크한 작업 항목**(`이슈 #N 항목 Step`)
 
