@@ -9,6 +9,7 @@
 #   wtflow-local-issue close  <L<N>>                                       → closed/ 로 이동
 #   wtflow-local-issue reopen <L<N>>                                       → closed/ 에서 되돌림
 #   wtflow-local-issue list   [--all]                                      → L<N>\t<open|closed>\t<제목>
+#   wtflow-local-issue milestone <L<N>> [<L<M>>|--clear]                   → 로컬 마일스톤 배정(머리 milestone 칸) · 인자 없으면 조회
 #
 # 번호 인자는 L12 · #L12 를 받는다. 숫자만(12)은 받지 않는다 — 호스트 이슈 번호와 섞이면 안 된다.
 #
@@ -36,7 +37,7 @@
 set -uo pipefail
 
 die()   { printf 'wtflow-local-issue: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
   || die "git 저장소 안에서 실행하세요."
@@ -149,6 +150,7 @@ case $cmd in
       --title) field_of "$f" title ;;
       --state) case $f in "$closed"/*) echo closed ;; *) echo open ;; esac ;;
       --path)  printf '%s\n' "$f" ;;
+      --milestone) field_of "$f" milestone ;;
       *) usage ;;
     esac
     ;;
@@ -227,6 +229,24 @@ case $cmd in
         printf '%s\tclosed\t%s\n' "$(basename "$f" .md)" "$(field_of "$f" title)"
       done | sort -t L -k2 -n
     fi
+    ;;
+
+  milestone)
+    # 배정은 이슈 머리의 milestone 칸 하나 — 마일스톤 쪽에는 이슈 목록을 따로 두지 않는다(어긋날 자리를 안 만든다)
+    [ $# -ge 1 ] || usage
+    f=$(file_of "$1") || exit 1
+    case ${2:-} in
+      '') field_of "$f" milestone; exit 0 ;;
+      --clear) m="" ;;
+      *) m=$(num_of "$2") || exit 1; m="L$m" ;;
+    esac
+    end=$(front_end_line "$f")
+    [ -n "$end" ] || die "머리(---)가 없는 파일입니다: $f"
+    tmp="$f.tmp.$$"
+    awk -v end="$end" -v m="$m" '
+      NR < end && /^milestone: / { next }                       # 옛 배정은 지운다
+      NR == end && m != "" { print "milestone: " m }            # 닫는 --- 바로 앞에 새 배정
+      { print }' "$f" > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; die "$f 를 고치지 못했습니다."; }
     ;;
 
   -h|--help) usage ;;
