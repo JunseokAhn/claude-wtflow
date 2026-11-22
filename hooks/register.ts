@@ -172,6 +172,34 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   }
 }
 
+/** 기본 브랜치 이름 — 이 브랜치가 origin 보다 앞선 것은 `merge --local` 결과와 구별할 수 없어 세지 않는다 */
+const DEFAULTS = new Set(['develop', 'main', 'master'])
+
+/**
+ * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>-` · `/#L<N>-`, 예전 `/+<slug>`)가 아닌 곳에서
+ *   ① 추적 파일에 커밋 안 한 변경이 있거나
+ *   ② 기본 브랜치도 작업 브랜치도 아닌 브랜치가 기본 브랜치보다 앞선 커밋을 가졌으면 참.
+ * git 저장소가 아니거나 HEAD 가 브랜치에 없으면(detached) 거짓 — 판정 못 하면 제안을 건드리지 않는다.
+ */
+async function issueLessChange($: EngineInterface): Promise<boolean> {
+  const head = await git($, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  if (head === null) return false
+
+  const accumulator = head.replace(/-(\d{3}|squash)$/, '')
+  if (/^[^/]+\/(#L?\d+-|\+)./.test(accumulator)) return false
+
+  const dirty = await git($, ['status', '--porcelain', '--untracked-files=no'])
+  if (dirty !== null && dirty !== '') return true
+
+  if (DEFAULTS.has(head)) return false
+  for (const base of BASES) {
+    const ahead = await git($, ['rev-list', '--count', `${base}..HEAD`])
+    if (ahead !== null) return Number(ahead) > 0
+  }
+
+  return false
+}
+
 /** 다시 계산해 저장 — 같으면 쓰지 않아 다시 그리지 않는다 */
 async function refresh($: EngineInterface): Promise<void> {
   const next = await compute($)
@@ -207,6 +235,15 @@ export const register: Register = on => {
     await refresh($)
 
     return ran
+  }).catch(($, e, next) => next(e))
+
+  // 엔진이 턴 뒤에 내는 Tab 제안 — 이슈 없이 코드를 바꾸는 중이면 wtflow 의 첫 단계로 바꾼다(#94).
+  // 다른 플러그인이 낸 제안(origin.kind === 'plugin')은 건드리지 않는다
+  on('prompt.suggest', async ($, e, next) => {
+    if (e.origin.kind !== 'suggestion') return next(e)
+    if (!(await issueLessChange($))) return next(e)
+
+    return next({ ...e, text: '/wtflow:issue' })
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
