@@ -1,7 +1,7 @@
 ---
 name: milestone
 description: 여러 이슈에 걸친 마일스톤 note 작성·갱신 + 이슈 분할 생성. 페이로드·타입·에러코드를 ~/.claude/notes 에 한 벌로 두고 각 이슈의 plan 이 그 경로를 조립해 읽는다. "마일스톤 계획/여러 이슈로 쪼개줘" 요청에.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, ListAgents, SendMessage
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, ListAgents, SendMessage
 ---
 
 # /wtflow:milestone — 마일스톤 계약 문서
@@ -16,12 +16,14 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
 
 ## 호출
 
-`/wtflow:milestone [<제목 또는 식별자>] [-g <group>] [--new] [--no-issue]`
+`/wtflow:milestone [<제목 또는 식별자>] [-g <group>] [--new] [--no-issue] [--local]`
 
 - `<제목 또는 식별자>`: 대상 마일스톤. 미지정 시 활성 목록에서 `AskUserQuestion` 으로 선택
 - `-g <group>`: 그룹·조직 path. 미지정 시 remote 에서 추론 (`<org>/<repo>` → `<org>`)
 - `--new`: 목록 조회 없이 새 마일스톤 생성으로 직행
 - `--no-issue`: 문서만 쓰고 이슈 분할(계약 7~8) 생략
+- `--local`: 호스트 대신 **로컬 마일스톤 `#L<N>`** — 로컬 이슈만 묶는다. remote 가 없으면 묻고 로컬이다(계약 3).
+  식별자 자리에 `L<N>` 을 주면 그 로컬 마일스톤이다
 
 ## 파일 배치
 
@@ -41,6 +43,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
 ## 계약 (보장되어야 하는 것)
 
 1. **그룹 판별** — `git remote get-url origin` 에서 group path. 실패 시 `-g` 요청
+   - **로컬 마일스톤(`--local`)이고 remote 가 없으면 저장소 폴더 이름을 group 으로 쓴다** — 묻지 않는다
 
 2. **마일스톤 목록 조회** — 먼저 `host-adapter.md` 의 `## 마일스톤` 으로 **이 호스트에 조직 레벨이
    있는지**부터 판별한다. 조직 레벨 유무로 조회 대상이 달라진다:
@@ -50,6 +53,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
    | GitLab | `glab api "projects/:id/milestones?include_parent_milestones=true&state=active&per_page=50"` |
    | GitHub | `gh api repos/<owner>/<repo>/milestones?state=open` |
    | Gitea | `tea milestones ls` |
+   | 로컬 | `ls ~/.claude/notes/<group>/_milestone/L*-*.md` — 머리 `milestone`(제목)·`ref`(`L<N>`) |
 
    ⚠️ **GitLab 에서 `include_parent_milestones=true` 를 빼면 그룹 마일스톤이 안 나온다**(빈 배열).
    `title`·`web_url` 과 **그 호스트의 식별자**(GitLab `id`+`iid` / GitHub `number` / Gitea `id`)를
@@ -62,6 +66,10 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
    | GitLab | `glab api --method POST "groups/<group>/milestones" -f title="<제목>" -f description="<한 줄>"` |
    | GitHub | `gh api --method POST repos/<owner>/<repo>/milestones -f title="<제목>" -f description="<한 줄>"` |
    | Gitea | `tea milestones create --title "<제목>" --description "<한 줄>"` |
+   | 로컬 | 호출 없음 — 계약 4 의 note 를 만드는 것이 생성이다. 번호는 `_milestone/L*-*.md` 의 최댓값 + 1 |
+
+   - **로컬 마일스톤은 `--local` 이거나 remote 가 없을 때만 만든다** — 로컬 이슈와 같다(`host-adapter.md` 의 `## 로컬 이슈`).
+     묶을 이슈가 전부 로컬 이슈여야 한다 — 호스트 이슈는 로컬 마일스톤에 배정할 칸이 없다
 
    ⚠️ **조직 레벨이 없는 호스트에서는 저장소마다 같은 제목으로 만든다.** 조직 레벨 마일스톤을 만들
    방법을 찾지 말 것 — 없는 조직 레벨이다(`host-adapter.md`). 여러 저장소를 묶는 건 아래 note 가 맡는다
@@ -80,6 +88,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
    | GitLab | `glab api "groups/<group_id>/milestones/<글로벌 id>/issues?per_page=100"` — 레포는 `web_url` 에서 파싱 |
    | GitHub | `gh issue list --milestone "<제목>" --json number,title,url` — **저장소 하나 안에서만** |
    | Gitea | `tea issues ls --milestones "<제목>"` — **저장소 하나 안에서만** |
+   | 로컬 | `wtflow-local-issue list --all` 의 이슈마다 `view L<N> --milestone` 이 이 마일스톤 `L<M>` 인 것 |
 
    ⚠️ **조직 레벨이 없는 호스트에서는 이 조회가 저장소 하나만 덮는다.** 여러 저장소에 걸친 현황은
    호스트가 답해주지 못하므로 **note 의 이슈 표가 유일한 대조본**이다 — 그래서 그 표를 비워두지 않는다
@@ -115,6 +124,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
         | GitLab | `glab api --method PUT "projects/<group>%2F<repo>/issues/<N>" -f milestone_id=<글로벌 id>` — `-m` 의 제목 해석이 그룹 마일스톤에서 불확실해 **글로벌 ID 로 명시** |
         | GitHub | `gh issue edit <N> --milestone "<제목>"` — 저장소 안에 하나뿐이라 제목으로 충분 |
         | Gitea | `tea issues edit <N> --milestone "<제목>"` |
+        | 로컬 | `wtflow-local-issue milestone L<N> L<M>` — 이슈 머리의 `milestone` 칸 |
 
         ⚠️ **이 배정이 이슈↔마일스톤 note 를 잇는 유일한 채널이다** — `/wtflow:plan` 계약 6 이
         여기서 식별자를 읽어 마일스톤 문서를 찾는다. 배정을 빠뜨리면 그 이슈는 계약을 못 본다.
@@ -274,6 +284,10 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(ls *), B
 - **게시 전에 지금 설명을 읽는다** — 마일스톤 조회 응답의 `description`. 읽지 않고 덮으면 사람이 쓴 설명이 사라진다
   - **읽기부터 게시까지 note 락 안에서 한다**(`note-lock.md`) — 같은 PC 의 두 세션이 각자 읽은 설명으로 게시하면 한쪽 행이 사라진다
 - 명령·렌더 여부·저장소마다 갱신하는 호스트는 `host-adapter.md` 의 `### 마일스톤 설명 갱신 — 착수 표 게시`
+- **로컬 마일스톤은 note 안에 게시한다** — 호스트 설명이 없어서다. note 의 `## 진행 순서` 절을 위 규칙대로
+  바꾼다(없으면 note 끝에 붙인다). 같은 락 안에서 note 를 다시 읽고 그 절만 바꾼다. 「note 에 상태를 적지 않는다」
+  규율의 유일한 예외다(`note-format.md` 의 `## 계약·설계 저장소이지 상태 저장소가 아니다`)
+  - 상태 판정(`### 상태 판정`)은 로컬 이슈의 `view --state` 와 체크박스로 한다 — 담당자·PR 이 없다
 - **이슈 세션이 자기 행을 고쳐 다시 게시한다** — plan 시작·작업 항목 닫기·이슈 닫기 때 그 스킬이 자기 행과
   후속 이슈 행의 상태 칸만 고친다(`progress-row-update.md`). 이 스킬은 표 전체를 note 에 맞춘다 —
   note 의 분할 행이 바뀌었거나 다른 PC 의 게시로 행이 덮였으면 다시 부른다(「진행 순서 보여줘」)

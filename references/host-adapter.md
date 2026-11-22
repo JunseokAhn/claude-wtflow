@@ -121,7 +121,8 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - **본문 쓰기는 호스트와 같은 계약이다** — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`(재작성) 을 붙이고 그 경로는 `wtflow:issue --rewrite` 하나다
 - **체크박스는 `edit` 가 아니라 `check` 로 켠다** — `check L<N> <k>` 는 `## 작업 항목` 의 k 번째, `--section "완료 조건"` 이면
   그 섹션의 k 번째 한 줄만 켠다. 한 줄만 바꾸는 명령이라 센티넬이 필요 없다
-- **표의 `없음` 칸은 건너뛰는 것이 정상 경로다** — 담당자·날짜·댓글·마일스톤 배정이 없다. 경고하지 않는다
+- **표의 `없음` 칸은 건너뛰는 것이 정상 경로다** — 담당자·날짜·댓글이 없다. 경고하지 않는다
+- **마일스톤은 로컬 마일스톤에만 배정한다** — `wtflow-local-issue milestone L<N> L<M>`(`## 마일스톤`). 호스트 마일스톤에는 못 넣는다
 - **로컬은 `--local` 로 켠다** — `/wtflow:issue --local` 이면 호스트가 있어도 묻지 않고 로컬이다.
   묻는 것은 remote 가 아예 없을 때 하나뿐이다. 번호를 받은 뒤의 스킬은 번호만 보고 판별한다
 - **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 계약 7)
@@ -152,7 +153,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 | GitLab | 그룹 **또는** 프로젝트 | ✅ 그룹 마일스톤 | `id`(글로벌) · `iid`(프로젝트 안 번호) |
 | GitHub | 저장소만 | ❌ **조직 레벨이 없다** | `number` |
 | Gitea 계열 | 저장소만 | ❌ | `id` |
-| 로컬 이슈 | **없음** — 배정할 곳이 없어 마일스톤 없는 이슈로 돈다 | ❌ | — |
+| 로컬 | **로컬 마일스톤** — note 하나(`_milestone/L<N>-<slug>.md`). 로컬 이슈 머리의 `milestone` 칸으로 배정 | ❌ — 그 저장소의 로컬 이슈만 | `L<N>` |
 
 **조직 레벨이 없는 호스트에서는 저장소 마일스톤으로 내리고, 여러 저장소를 묶는 일은 마일스톤 note 가 맡는다.**
 
@@ -164,9 +165,11 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 
 **note 경로에 쓰는 식별자도 다르다** — `~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`:
 
-| GitLab | GitHub | Gitea |
-|---|---|---|
-| `iid` | `number` | `id` |
+| GitLab | GitHub | Gitea | 로컬 |
+|---|---|---|---|
+| `iid` | `number` | `id` | `L<N>` — 로컬 이슈 `view L<N> --milestone` |
+
+- **로컬 마일스톤은 remote 가 없으면 `<group>` 자리에 저장소 폴더 이름을 쓴다** — 메인 체크아웃 폴더 이름
 
 이슈 조회 응답에서 마일스톤 객체를 꺼낼 때 이 이름으로 읽는다. **`iid` 를 GitHub 응답에서 찾으면
 비어 있고, 그러면 마일스톤이 없는 것으로 잘못 판정한다.**
@@ -181,6 +184,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 | GitLab 프로젝트 | `glab api --method PUT "projects/<group>%2F<repo>/milestones/<id>" -F description=@<파일>` | 렌더 | 렌더 |
 | GitHub | `gh api --method PATCH repos/<owner>/<repo>/milestones/<number> -F description=@<파일>` | 렌더 | **안 됨** — 코드 블록으로 보임 |
 | Gitea | `PATCH /api/v1/repos/<owner>/<repo>/milestones/<id>` (`description`) | 미확인 | 미확인 |
+| 로컬 | note 의 `## 진행 순서` 절을 바꾼다 — Edit 도구, 락 안에서(`note-lock.md`) | — | — |
 
 - **조직 레벨이 없는 호스트는 `repos:` 의 저장소마다 갱신한다** — 같은 제목의 마일스톤이 저장소마다 따로 있다
 - **미확인 칸이 있는 호스트에 게시하면** 게시 뒤 마일스톤 URL 을 주고 표로 보이는지 확인을 청한다.
