@@ -146,15 +146,22 @@ async function compute($: EngineInterface): Promise<Progress | null> {
     }
   }
 
+  // 닫은 Step 번호 — 전부 닫았으면 마지막으로 고친 Step 대신 전체 완료를 보인다.
+  // 끝난 Step 을 나중에 고치면 그 Step 이 「지금 Step」 으로 잡혀 남은 일이 있는 것처럼 읽혔다
+  const closed = new Set((memo.get('done') ?? '').split(/\s+/).filter(Boolean).map(Number))
+  const allClosed = steps > 0 && Array.from({ length: steps }, (_, i) => i + 1).every(n => closed.has(n))
+
   let rest: string
-  if (current === undefined) {
+  if (allClosed) {
+    rest = `완료 ${steps}/${steps} ${STATE.done}`
+  } else if (current === undefined) {
     rest = `Step 0${total} ${STATE.ready}`
   } else {
     const count = await stepCommits($, current.name, current.tip, mirrors.map(m => m.tip))
     const planned = plannedOf(memo.get('tasks'), current.step)
     // 계획보다 커밋이 늘면 분모도 따라간다 — 하위 작업 계획은 이슈에 남지 않아 넘친 수를 보일 까닭이 없다
     const tasks = `${count}/${Math.max(planned, count)}`
-    const done = (memo.get('done') ?? '').split(/\s+/).includes(String(current.step))
+    const done = closed.has(current.step)
     rest = `Step ${current.step}${total}${SEP}Task ${tasks} ${done ? STATE.done : STATE.working}`
   }
 
