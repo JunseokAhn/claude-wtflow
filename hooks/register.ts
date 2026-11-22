@@ -62,14 +62,14 @@ async function readMemo($: EngineInterface): Promise<Map<string, string>> {
   return memo
 }
 
-/** `1=0 2=2 3=0` 에서 그 Step 의 예정 커밋 수 — 없으면 0 */
+/** `1=0 2=2 3=0` 에서 그 Step 의 예정 커밋 수 — 하위 작업을 안 나눈 Step(0·없음)은 커밋 하나짜리라 1 */
 function plannedOf(tasks: string | undefined, step: number): number {
   for (const pair of (tasks ?? '').split(/\s+/)) {
     const [n, count] = pair.split('=')
-    if (Number(n) === step) return Number(count) || 0
+    if (Number(n) === step) return Math.max(1, Number(count) || 0)
   }
 
-  return 0
+  return 1
 }
 
 /** 지금 Step 의 커밋 수 — 바로 앞 경계(다른 mirror tip 또는 기준 브랜치와 갈라진 곳)부터 이 mirror tip 까지 */
@@ -137,7 +137,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   } else {
     const count = await stepCommits($, current.tip, mirrors.map(m => m.tip))
     const planned = plannedOf(memo.get('tasks'), current.step)
-    const tasks = planned > 0 ? `${count}/${planned}` : `${count}`
+    const tasks = `${count}/${planned}`
     const done = (memo.get('done') ?? '').split(/\s+/).includes(String(current.step))
     rest = `Step ${current.step}${total}${SEP}Task ${tasks} ${done ? STATE.done : STATE.working}`
   }
