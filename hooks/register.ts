@@ -1,0 +1,218 @@
+// 힌트 줄 mod — 프롬프트 아래 힌트 줄(권한 모드·`? for shortcuts` 줄) 끝에 작업 진행을 붙인다(#86).
+//
+//   %2 › #86 › Step 1/3 › Task 3/4 …      (앞의 ` · ` 는 엔진이 tail 앞에 붙인다)
+//
+// 값은 네트워크 없이 로컬 git 과 진행 메모(references/progress-memo.md)로만 계산한다.
+// 힌트 줄은 프롬프트를 그릴 때마다 다시 그려져서, 계산은 세션 시작·턴 끝·Bash 호출 뒤에만 하고
+// 그리는 쪽은 저장해 둔 값을 읽기만 한다.
+//
+// 그리는 법 — 엔진 줄의 tail 글자로만 붙인다. 링크는 걸지 않는다:
+// 링크를 걸려면 엔진 줄을 트리에 넣어 직접 그려야 하는데, 엔진 줄이 한 줄을 통째로 차지해
+// 붙인 부분이 늘 아랫줄로 밀렸다(2.1.330). tail 은 같은 줄 끝에 붙고 폭이 모자라면 엔진이 자른다.
+// 터미널 밖 화면은 아직 tail 을 그리지 않는다.
+//
+// modules 를 모르는 Claude Code 는 이 파일을 읽지 않고, 명령 훅(hooks.json 의 "hooks")은 그대로 돈다.
+
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Progress } from '../types'
+
+const progress = atom({ plugin: 'wtflow', key: 'progress' } as const, null)
+
+/** Step 커밋 수를 셀 때 기준점 후보 — 앞쪽부터가 아니라 셋 중 가장 가까운 것을 쓴다 */
+const BASES = ['origin/develop', 'develop', 'origin/main', 'main']
+
+const MIRROR = /-(\d{3})$/
+
+/** 칸 구분 — 마일스톤 › 이슈 › Step › Task 로 좁혀 들어가는 경로로 읽히게 */
+const SEP = ' › '
+
+/** Step 상태 — 폭을 아끼려 글자 대신 기호. 뜻은 README 의 `### 힌트 줄 진행 표시` */
+const STATE = { done: '✓', working: '…', ready: '○' } as const
+
+/** git 을 돌려 성공이면 stdout, 실패면 null */
+async function git($: EngineInterface, args: string[]): Promise<string | null> {
+  const ran = await $.process.run(['git', ...args])
+
+  return ran.exitCode === 0 ? ran.stdout.trim() : null
+}
+
+/** git 을 돌려 종료 코드가 0 인지 — merge-base --is-ancestor 용 */
+async function gitOk($: EngineInterface, args: string[]): Promise<boolean> {
+  const ran = await $.process.run(['git', ...args])
+
+  return ran.exitCode === 0
+}
+
+/** 진행 메모 `<git-dir>/wtflow-memo` 의 `키=값` 줄 — 없으면 빈 Map */
+async function readMemo($: EngineInterface): Promise<Map<string, string>> {
+  const memo = new Map<string, string>()
+  const dir = await git($, ['rev-parse', '--absolute-git-dir'])
+  if (dir === null) return memo
+
+  const ran = await $.process.run(['cat', `${dir}/wtflow-memo`])
+  if (ran.exitCode !== 0) return memo
+
+  for (const line of ran.stdout.split('\n')) {
+    const at = line.indexOf('=')
+    if (at > 0) memo.set(line.slice(0, at).trim(), line.slice(at + 1).trim())
+  }
+
+  return memo
+}
+
+/** `1=0 2=2 3=0` 에서 그 Step 의 예정 커밋 수 — 하위 작업을 안 나눈 Step(0·없음)은 커밋 하나짜리라 1 */
+function plannedOf(tasks: string | undefined, step: number): number {
+  for (const pair of (tasks ?? '').split(/\s+/)) {
+    const [n, count] = pair.split('=')
+    if (Number(n) === step) return Math.max(1, Number(count) || 0)
+  }
+
+  return 1
+}
+
+/**
+ * 지금 Step 의 커밋 수 — mirror 의 reflog 에 남은 서로 다른 커밋 수.
+ *
+ * step 스킬과 훅(guard-direct-commit.sh)은 커밋마다 그 Step 의 mirror 를 새 커밋으로 옮긴다.
+ * 그래서 끝난 Step 을 나중에 고쳐 커밋이 다른 Step 사이에 끼어도 Step 마다 따로 센다.
+ * 경계부터 세면 끼어든 다른 Step 의 커밋 뒤만 세게 된다. reflog 가 없으면(만료·꺼짐) 경계 셈으로 물러선다.
+ */
+async function stepCommits($: EngineInterface, name: string, tip: string, others: string[]): Promise<number> {
+  const logged = await git($, ['reflog', 'show', '--format=%H', `refs/heads/${name}`])
+  const seen = new Set((logged ?? '').split('\n').filter(Boolean))
+  if (seen.size > 0) return seen.size
+
+  return countFromBound($, tip, others)
+}
+
+/** reflog 가 없을 때 — 바로 앞 경계(다른 mirror tip 또는 기준 브랜치와 갈라진 곳)부터 이 mirror tip 까지 */
+async function countFromBound($: EngineInterface, tip: string, others: string[]): Promise<number> {
+  const bounds: string[] = []
+
+  for (const other of others) {
+    if (other !== tip && (await gitOk($, ['merge-base', '--is-ancestor', other, tip]))) bounds.push(other)
+  }
+  for (const base of BASES) {
+    const found = await git($, ['merge-base', tip, base])
+    if (found !== null) bounds.push(found)
+  }
+
+  let least = Number.POSITIVE_INFINITY
+  for (const bound of bounds) {
+    const count = Number(await git($, ['rev-list', '--count', `${bound}..${tip}`]))
+    if (Number.isFinite(count) && count < least) least = count
+  }
+
+  return Number.isFinite(least) ? least : 0
+}
+
+/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>`)가 아니면 null */
+async function compute($: EngineInterface): Promise<Progress | null> {
+  const head = await git($, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  if (head === null) return null
+
+  // mirror(-NNN)·스쿼시(-squash)를 체크아웃했어도 그 작업의 진행을 보인다
+  const accumulator = head.replace(/-(\d{3}|squash)$/, '')
+  const matched = /^[^/]+\/#(L?\d+)-./.exec(accumulator)
+  if (matched === null) return null
+
+  const memo = await readMemo($)
+  const steps = Number(memo.get('steps')) || 0
+  const total = steps > 0 ? `/${steps}` : ''
+
+  // 지금 Step = HEAD 의 조상인 mirror 중 HEAD 에 가장 가까운 것 — Step 은 번호 순서와 다르게 닫힐 수 있어
+  // 번호로 고르지 않는다. 커밋 시각도 같은 초에 겹칠 수 있어 거리로 잰다
+  const listed = await git($, [
+    'for-each-ref',
+    '--format=%(refname:short) %(objectname)',
+    `refs/heads/${accumulator}-*`,
+  ])
+  const mirrors = (listed ?? '')
+    .split('\n')
+    .map(row => row.split(' '))
+    .filter(([name]) => name !== undefined && name.startsWith(`${accumulator}-`) && MIRROR.test(name))
+    .map(([name, tip]) => ({ name: name ?? '', step: Number(MIRROR.exec(name ?? '')?.[1]), tip: tip ?? '' }))
+
+  let current: { name: string; step: number; tip: string } | undefined
+  let nearest = Number.POSITIVE_INFINITY
+  for (const mirror of mirrors) {
+    if (!(await gitOk($, ['merge-base', '--is-ancestor', mirror.tip, 'HEAD']))) continue
+    const distance = Number(await git($, ['rev-list', '--count', `${mirror.tip}..HEAD`]))
+    if (Number.isFinite(distance) && distance < nearest) {
+      nearest = distance
+      current = mirror
+    }
+  }
+
+  // 닫은 Step 번호 — 전부 닫았으면 마지막으로 고친 Step 대신 전체 완료를 보인다.
+  // 끝난 Step 을 나중에 고치면 그 Step 이 「지금 Step」 으로 잡혀 남은 일이 있는 것처럼 읽혔다
+  const closed = new Set((memo.get('done') ?? '').split(/\s+/).filter(Boolean).map(Number))
+  const allClosed = steps > 0 && Array.from({ length: steps }, (_, i) => i + 1).every(n => closed.has(n))
+
+  let rest: string
+  if (allClosed) {
+    rest = `완료 ${steps}/${steps} ${STATE.done}`
+  } else if (current === undefined) {
+    rest = `Step 0${total} ${STATE.ready}`
+  } else {
+    const count = await stepCommits($, current.name, current.tip, mirrors.map(m => m.tip))
+    const planned = plannedOf(memo.get('tasks'), current.step)
+    // 계획보다 커밋이 늘면 분모도 따라간다 — 하위 작업 계획은 이슈에 남지 않아 넘친 수를 보일 까닭이 없다
+    const tasks = `${count}/${Math.max(planned, count)}`
+    const done = closed.has(current.step)
+    rest = `Step ${current.step}${total}${SEP}Task ${tasks} ${done ? STATE.done : STATE.working}`
+  }
+
+  return {
+    milestone: memo.get('milestone') || undefined,
+    issue: `#${matched[1]}`,
+    rest,
+  }
+}
+
+/** 다시 계산해 저장 — 같으면 쓰지 않아 다시 그리지 않는다 */
+async function refresh($: EngineInterface): Promise<void> {
+  const next = await compute($)
+  const before = await read($, progress)
+  if (JSON.stringify(next) === JSON.stringify(before)) return
+
+  await update($, progress, () => next)
+}
+
+/** 힌트 줄 끝에 붙일 글자 */
+function plain(p: Progress): string {
+  return [p.milestone, p.issue, p.rest].filter(Boolean).join(SEP)
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    const started = await next(e)
+    await refresh($)
+
+    return started
+  }).catch(($, e, next) => next(e))
+
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+    await refresh($)
+
+    return done
+  }).catch(($, e, next) => next(e))
+
+  // 커밋·브랜치 생성·체크아웃은 대개 Bash 로 일어난다
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const ran = await next(e)
+    await refresh($)
+
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+    const p = await read($, progress)
+    if (p === null) return next(e)
+
+    return next({ ...e, props: { ...e.props, tail: plain(p) } })
+  }).catch(($, e, next) => next(e))
+}
