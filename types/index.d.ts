@@ -7,7 +7,7 @@ export type Progress = {
   milestone?: string
   /** 이슈 표기 `#86` · `#L3` */
   issue: string
-  /** 나머지 글자 — `Step 1/3 commit 3/4 진행 중` */
+  /** 나머지 글자 — `Step 1/3 › Task 3/4 …` */
   rest: string
 }
 

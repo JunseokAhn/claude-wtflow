@@ -1,6 +1,6 @@
 // 힌트 줄 mod — 프롬프트 아래 힌트 줄(권한 모드·`? for shortcuts` 줄) 끝에 작업 진행을 붙인다(#86).
 //
-//   %2 #86 Step 1/3 commit 3/4 진행 중      (앞의 ` · ` 는 엔진이 tail 앞에 붙인다)
+//   %2 › #86 › Step 1/3 › Task 3/4 …      (앞의 ` · ` 는 엔진이 tail 앞에 붙인다)
 //
 // 값은 네트워크 없이 로컬 git 과 진행 메모(references/progress-memo.md)로만 계산한다.
 // 힌트 줄은 프롬프트를 그릴 때마다 다시 그려져서, 계산은 세션 시작·턴 끝·Bash 호출 뒤에만 하고
@@ -24,6 +24,12 @@ const progress = atom({ plugin: 'wtflow', key: 'progress' } as const, null)
 const BASES = ['origin/develop', 'develop', 'origin/main', 'main']
 
 const MIRROR = /-(\d{3})$/
+
+/** 칸 구분 — 마일스톤 › 이슈 › Step › Task 로 좁혀 들어가는 경로로 읽히게 */
+const SEP = ' › '
+
+/** Step 상태 — 폭을 아끼려 글자 대신 기호. 뜻은 README 의 `### 힌트 줄 진행 표시` */
+const STATE = { done: '✓', working: '…', ready: '○' } as const
 
 /** git 을 돌려 성공이면 stdout, 실패면 null */
 async function git($: EngineInterface, args: string[]): Promise<string | null> {
@@ -127,13 +133,13 @@ async function compute($: EngineInterface): Promise<Progress | null> {
 
   let rest: string
   if (current === undefined) {
-    rest = `Step 0${total} 착수 전`
+    rest = `Step 0${total} ${STATE.ready}`
   } else {
     const count = await stepCommits($, current.tip, mirrors.map(m => m.tip))
     const planned = plannedOf(memo.get('tasks'), current.step)
-    const commits = planned > 0 ? `${count}/${planned}` : `${count}`
+    const tasks = planned > 0 ? `${count}/${planned}` : `${count}`
     const done = (memo.get('done') ?? '').split(/\s+/).includes(String(current.step))
-    rest = `Step ${current.step}${total} commit ${commits} ${done ? '완료' : '진행 중'}`
+    rest = `Step ${current.step}${total}${SEP}Task ${tasks} ${done ? STATE.done : STATE.working}`
   }
 
   return {
@@ -154,7 +160,7 @@ async function refresh($: EngineInterface): Promise<void> {
 
 /** 힌트 줄 끝에 붙일 글자 */
 function plain(p: Progress): string {
-  return [p.milestone, p.issue, p.rest].filter(Boolean).join(' ')
+  return [p.milestone, p.issue, p.rest].filter(Boolean).join(SEP)
 }
 
 export const register: Register = on => {
