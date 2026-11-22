@@ -5,10 +5,8 @@
 export type Progress = {
   /** 마일스톤 표기 `%2` · `%L1` — 배정이 없으면 없음 */
   milestone?: string
-  milestoneUrl?: string
   /** 이슈 표기 `#86` · `#L3` */
   issue: string
-  issueUrl?: string
   /** 나머지 글자 — `Step 1/3 · commit 3/4 진행 중` */
   rest: string
 }

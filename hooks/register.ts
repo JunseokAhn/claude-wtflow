@@ -6,9 +6,10 @@
 // 힌트 줄은 프롬프트를 그릴 때마다 다시 그려져서, 계산은 세션 시작·턴 끝·Bash 호출 뒤에만 하고
 // 그리는 쪽은 저장해 둔 값을 읽기만 한다.
 //
-// 그리는 법 — 엔진이 그린 줄(권한 모드 표시가 든 줄)을 트리 안에 그대로 두고 그 옆에 링크를 붙인다.
-// 트리가 거부되면 .catch 가 링크 없는 tail 글자로 물러선다. 터미널이 아니면 손대지 않는다 —
-// 다른 화면은 tail 을 그리지 않는다.
+// 그리는 법 — 엔진 줄의 tail 글자로만 붙인다. 링크는 걸지 않는다:
+// 링크를 걸려면 엔진 줄을 트리에 넣어 직접 그려야 하는데, 엔진 줄이 한 줄을 통째로 차지해
+// 붙인 부분이 늘 아랫줄로 밀렸다(2.1.330). tail 은 같은 줄 끝에 붙고 폭이 모자라면 엔진이 자른다.
+// 터미널 밖 화면은 아직 tail 을 그리지 않는다.
 //
 // modules 를 모르는 Claude Code 는 이 파일을 읽지 않고, 명령 훅(hooks.json 의 "hooks")은 그대로 돈다.
 
@@ -137,9 +138,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
 
   return {
     milestone: memo.get('milestone') || undefined,
-    milestoneUrl: memo.get('milestoneUrl') || undefined,
     issue: `#${matched[1]}`,
-    issueUrl: memo.get('issueUrl') || undefined,
     rest,
   }
 }
@@ -153,7 +152,7 @@ async function refresh($: EngineInterface): Promise<void> {
   await update($, progress, () => next)
 }
 
-/** 링크 없이 붙일 때의 글자 */
+/** 힌트 줄 끝에 붙일 글자 */
 function plain(p: Progress): string {
   return [p.milestone, p.issue, p.rest].filter(Boolean).join(' · ')
 }
@@ -183,36 +182,8 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     const p = await read($, progress)
-    if (p === null || e.surface !== 'terminal') return next(e)
+    if (p === null) return next(e)
 
-    const { Box, Link, Text } = $.ui.resolve(e)
-    const line = await next(e)
-    const mark = (label: string, href: string | undefined) =>
-      href === undefined ? label : <Link href={href}>{label}</Link>
-
-    // 엔진 줄은 폭을 다 차지하려 해서 그대로 두면 붙인 글자가 아랫줄로 밀린다 —
-    // 엔진 줄을 줄어들 수 있는 상자에 담고, 붙인 글자는 줄어들지 않게 둔다
-    return (
-      <Box flexDirection="row" flexWrap="nowrap">
-        <Box flexShrink={1} flexGrow={0}>
-          {line}
-        </Box>
-        <Box flexShrink={0}>
-          <Text dimColor wrap="truncate">
-            {' · '}
-            {p.milestone === undefined ? null : mark(p.milestone, p.milestoneUrl)}
-            {p.milestone === undefined ? null : ' · '}
-            {mark(p.issue, p.issueUrl)}
-            {` · ${p.rest}`}
-          </Text>
-        </Box>
-      </Box>
-    )
-  }).catch(async ($, e, next) => {
-    // 트리가 거부되면 링크 없이 엔진이 그리는 tail 로 물러선다
-    if (next.called) return next(e)
-    const p = await read($, progress)
-
-    return p === null ? next(e) : next({ ...e, props: { ...e.props, tail: ` · ${plain(p)}` } })
-  })
+    return next({ ...e, props: { ...e.props, tail: ` · ${plain(p)}` } })
+  }).catch(($, e, next) => next(e))
 }
