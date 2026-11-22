@@ -7,7 +7,7 @@
 # 디렉토리 이동 훅(CwdChanged)은 받지 않아서, /wtflow:plan 이 워크트리로 들어간 **다음 입력부터** 붙는다.
 #
 # 이름 꼴
-#   이슈 작업   <prefix>/#<N>-<slug>  →  #<N>-<짧은 이름>
+#   이슈 작업   <prefix>/#<N>-<slug>  →  #<N>-<짧은 이름>    (로컬 이슈 #L<N> 도 같은 꼴)
 #   이슈 없음   <prefix>/+<slug>      →  +<짧은 이름>
 #   <짧은 이름> 은 /wtflow:plan 이 브랜치 메모 `branch.<accumulator>.wtflowTitle` 에 적어 둔 한글 이름.
 #   없으면(이 기능 전에 만든 브랜치 등) slug 를 그대로 쓴다.
@@ -67,9 +67,9 @@ rest=${branch#*/}                          # prefix/ 를 뗀 나머지
 [ "$rest" != "$branch" ] || exit 0         # prefix 없는 브랜치(main·develop 등)
 
 case "$rest" in
-  \#[0-9]*-?*)
+  \#[0-9]*-?*|\#L[0-9]*-?*)                 # 호스트 이슈 #<N> · 로컬 이슈 #L<N>
     num=${rest#\#}; num=${num%%-*}
-    case "$num" in *[!0-9]*|'') exit 0 ;; esac
+    case "${num#L}" in *[!0-9]*|'') exit 0 ;; esac
     slug=${rest#\#"$num"-}
     head="#${num}-"
     ;;
@@ -108,7 +108,7 @@ fi
 
 # 사용자가 정한 이름은 그대로 둔다 — 비었거나 이 훅이 붙인 꼴일 때만 바꾼다
 if [ -n "$current" ]; then
-  [[ $current =~ ^#[0-9]+- || $current == +* ]] || exit 0
+  [[ $current =~ ^#L?[0-9]+- || $current == +* ]] || exit 0
 fi
 
 [ "$current" = "$title" ] && exit 0        # 이미 맞음
