@@ -109,7 +109,19 @@ async function countFromBound($: EngineInterface, tip: string, others: string[])
   return Number.isFinite(least) ? least : 0
 }
 
-/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>`)가 아니면 null */
+/**
+ * 작업 브랜치 밖의 표시(#98) — 막 만든 이슈가 있으면 `#N → /wtflow:plan N`,
+ * 이슈 없이 바꾼 코드가 있으면 `#? → /wtflow:issue`, 둘 다 아니면 null(아무것도 안 붙임).
+ * 판정은 Tab 제안(#94)과 같은 함수를 써서 힌트 줄과 제안이 늘 같은 명령을 가리킨다
+ */
+async function outside($: EngineInterface): Promise<Progress | null> {
+  const pending = await read($, pendingIssue)
+  if (pending !== null) return { issue: `#${pending}`, rest: '', next: `/wtflow:plan ${pending}` }
+
+  return (await issueLessChange($)) ? { issue: '#?', rest: '', next: '/wtflow:issue' } : null
+}
+
+/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>`)가 아니면 그 밖의 표시(outside) */
 async function compute($: EngineInterface): Promise<Progress | null> {
   const head = await git($, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
   if (head === null) return null
@@ -117,10 +129,13 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   // mirror(-NNN)·스쿼시(-squash)를 체크아웃했어도 그 작업의 진행을 보인다
   const accumulator = head.replace(/-(\d{3}|squash)$/, '')
   const matched = /^[^/]+\/#(L?\d+)-./.exec(accumulator)
-  if (matched === null) return null
+  if (matched === null) return outside($)
 
   const memo = await readMemo($)
   const steps = Number(memo.get('steps')) || 0
+
+  // 계획 전 — Step 이 아직 없으니 Step 칸 대신 칠 명령을 보인다(#98)
+  if (steps === 0) return { issue: `#${matched[1]}`, rest: '', next: `/wtflow:plan ${matched[1]}` }
   const total = steps > 0 ? `/${steps}` : ''
 
   // 지금 Step = HEAD 의 조상인 mirror 중 HEAD 에 가장 가까운 것 — Step 은 번호 순서와 다르게 닫힐 수 있어
@@ -253,8 +268,13 @@ async function refresh($: EngineInterface): Promise<void> {
 }
 
 /** 힌트 줄 끝에 붙일 글자 */
+/** 다음 명령 앞 표시 — 경로(`›`)와 갈라 `→` 뒤는 칠 명령으로 읽히게(#98) */
+const NEXT = ' → '
+
 function plain(p: Progress): string {
-  return [p.milestone, p.issue, p.rest].filter(Boolean).join(SEP)
+  const path = [p.milestone, p.issue, p.rest].filter(Boolean).join(SEP)
+
+  return p.next ? `${path}${NEXT}${p.next}` : path
 }
 
 export const register: Register = on => {
@@ -267,15 +287,16 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
-    await refresh($)
 
-    // 이슈를 막 만든 턴이면 그 번호를 들고 있다가 plan 을 제안한다. 작업 브랜치에 들어가면 놓는다
+    // 이슈를 막 만든 턴이면 그 번호를 들고 있다가 plan 을 제안한다. 작업 브랜치에 들어가면 놓는다.
+    // 힌트 줄이 이 값을 읽으므로 다시 계산하기 전에 쓴다 — 거꾸로면 한 턴 늦게 보인다
     if ((await workIssue($)) !== null) {
       await update($, pendingIssue, () => null)
     } else {
       const made = plannedIssue(e.answer)
       if (made !== null) await update($, pendingIssue, () => made)
     }
+    await refresh($)
 
     return done
   }).catch(($, e, next) => next(e))
