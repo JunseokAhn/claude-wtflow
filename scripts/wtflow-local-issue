@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# wtflow-local-issue — 호스트(GitHub·GitLab·Gitea) 없이 쓰는 로컬 이슈 #L<N> 의 생성·조회·수정·닫기
+#
+# 사용법:
+#   wtflow-local-issue new    -t <제목> -F <본문 파일|-> [-l <라벨>]...   → 만든 번호(L<N>) 한 줄
+#   wtflow-local-issue view   <L<N>> [--body|--title|--state|--path]       → 기본은 파일 전체
+#   wtflow-local-issue edit   <L<N>> -F <본문 파일|-> [-t <새 제목>]       ← 본문 차단 훅 대상
+#   wtflow-local-issue check  <L<N>> <k> [--section <섹션 이름>]           → k 번째 체크박스 한 줄만 켬
+#   wtflow-local-issue close  <L<N>>                                       → closed/ 로 이동
+#   wtflow-local-issue reopen <L<N>>                                       → closed/ 에서 되돌림
+#   wtflow-local-issue list   [--all]                                      → L<N>\t<open|closed>\t<제목>
+#   wtflow-local-issue milestone <L<N>> [<L<M>>|--clear]                   → 로컬 마일스톤 배정(머리 milestone 칸) · 인자 없으면 조회
+#
+# 번호 인자는 L12 · #L12 를 받는다. 숫자만(12)은 받지 않는다 — 호스트 이슈 번호와 섞이면 안 된다.
+#
+# 파일 자리 — 메인 체크아웃의 .claude/issues/ 한 곳. 워크트리 안에서 불러도 같은 곳을 쓴다
+#   (git-common-dir 의 부모 = 메인 체크아웃 — hooks/link-worktree-local.sh 와 같은 판정).
+#   닫힌 이슈는 .claude/issues/closed/. 다음 번호 = 두 폴더를 함께 본 최댓값 + 1 —
+#   번호 파일을 따로 두지 않는다(실제 파일과 어긋날 수 있다).
+#
+# 커밋 제외 — 처음 쓸 때 .git/info/exclude 에 `.claude/issues/` 를 더한다. 저장소 .gitignore 는 건드리지 않는다.
+#
+# 파일 꼴 — 머리(front matter) + 이슈 템플릿과 같은 본문:
+#   ---
+#   issue: L<N>
+#   title: <제목>
+#   labels: [<라벨>, ...]
+#   created: <YYYY-MM-DD>
+#   ---
+#   <본문>
+#
+# edit 는 본문 전체를 바꾼다 — 그래서 guard-body-edit.sh 가 센티넬 없는 호출을 막는다
+# (/wtflow:issue --rewrite 의 WTFLOW_BODY_REWRITE=1). check 는 한 줄만 켜므로 센티넬이 필요 없다.
+#
+# 종료 코드 : 0 성공 · 1 실패(이유는 stderr) · 2 사용법 오류
+
+set -uo pipefail
+
+die()   { printf 'wtflow-local-issue: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
+  || die "git 저장소 안에서 실행하세요."
+main_root=$(dirname "$common_dir")
+dir="$main_root/.claude/issues"
+closed="$dir/closed"
+
+ensure_dirs() {
+  mkdir -p "$closed" || die "$dir 를 만들 수 없습니다."
+  local ex="$common_dir/info/exclude"
+  mkdir -p "$common_dir/info" 2>/dev/null || true
+  grep -qxF '.claude/issues/' "$ex" 2>/dev/null || printf '.claude/issues/\n' >> "$ex"
+}
+
+# L12 · #L12 → 12. 그 밖이면 실패
+num_of() {
+  local a=${1#\#}
+  case $a in
+    L[0-9]*) a=${a#L} ;;
+    *) die "로컬 이슈 번호는 L<N> 꼴이어야 합니다: $1" ;;
+  esac
+  case $a in ''|*[!0-9]*) die "로컬 이슈 번호는 L<N> 꼴이어야 합니다: $1" ;; esac
+  printf '%s' "$((10#$a))"
+}
+
+# 번호의 파일 경로 — 열린 쪽 먼저, 없으면 닫힌 쪽. 둘 다 없으면 실패
+file_of() {
+  local n; n=$(num_of "$1") || exit 1
+  if   [ -f "$dir/L$n.md" ];    then printf '%s' "$dir/L$n.md"
+  elif [ -f "$closed/L$n.md" ]; then printf '%s' "$closed/L$n.md"
+  else die "로컬 이슈 L$n 이 없습니다 ($dir)."
+  fi
+}
+
+read_body_arg() {   # -F 값 → 본문 문자열
+  local f=$1
+  if [ "$f" = "-" ]; then cat; else [ -f "$f" ] || die "본문 파일이 없습니다: $f"; cat "$f"; fi
+}
+
+front_end_line() {  # 머리 닫는 --- 의 줄 번호
+  awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {print NR; exit}' "$1"
+}
+
+field_of() {        # 머리에서 한 칸
+  local end; end=$(front_end_line "$1")
+  [ -n "$end" ] || return 0
+  sed -n "2,$((end-1))p" "$1" | sed -n "s/^$2: //p" | head -n1
+}
+
+body_of() {
+  local end; end=$(front_end_line "$1")
+  if [ -n "$end" ]; then tail -n +"$((end+1))" "$1"; else cat "$1"; fi
+}
+
+# 같은 PC 의 두 세션이 같은 번호를 매기지 않게 — mkdir 은 이미 있으면 실패하는 원자적 연산
+lock="$dir/.new.lock"
+acquire() {
+  local i=0
+  until mkdir "$lock" 2>/dev/null; do
+    i=$((i+1)); [ "$i" -ge 20 ] && die "번호 잠금을 10초 안에 못 잡았습니다 ($lock) — 다른 세션이 쓰는 중이 아니면 지우고 다시 하세요."
+    sleep 0.5
+  done
+}
+release() { rmdir "$lock" 2>/dev/null || true; }
+
+next_num() {
+  local max=0 f n
+  for f in "$dir"/L*.md "$closed"/L*.md; do
+    [ -e "$f" ] || continue
+    n=${f##*/L}; n=${n%.md}
+    case $n in ''|*[!0-9]*) continue ;; esac
+    [ "$((10#$n))" -gt "$max" ] && max=$((10#$n))
+  done
+  printf '%s' "$((max+1))"
+}
+
+cmd=${1:-}; [ -n "$cmd" ] || usage; shift
+
+case $cmd in
+  new)
+    title=""; bodyf=""; labels=()
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -t) title=${2:-}; shift 2 ;;
+        -F) bodyf=${2:-}; shift 2 ;;
+        -l) labels+=("${2:-}"); shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$title" ] && [ -n "$bodyf" ] || usage
+    body=$(read_body_arg "$bodyf") || exit 1
+    ensure_dirs
+    acquire
+    trap release EXIT
+    n=$(next_num)
+    lab=""; [ ${#labels[@]} -gt 0 ] && lab=$(IFS=,; printf '%s' "${labels[*]}" | sed 's/,/, /g')
+    {
+      printf -- '---\nissue: L%s\ntitle: %s\nlabels: [%s]\ncreated: %s\n---\n\n' "$n" "$title" "$lab" "$(date +%F)"
+      printf '%s\n' "$body"
+    } > "$dir/L$n.md" || die "L$n.md 를 쓰지 못했습니다."
+    printf 'L%s\n' "$n"
+    ;;
+
+  view)
+    [ $# -ge 1 ] || usage
+    f=$(file_of "$1") || exit 1
+    case ${2:-} in
+      '')      cat "$f" ;;
+      --body)  body_of "$f" ;;
+      --title) field_of "$f" title ;;
+      --state) case $f in "$closed"/*) echo closed ;; *) echo open ;; esac ;;
+      --path)  printf '%s\n' "$f" ;;
+      --milestone) field_of "$f" milestone ;;
+      *) usage ;;
+    esac
+    ;;
+
+  edit)
+    [ $# -ge 1 ] || usage
+    f=$(file_of "$1") || exit 1; shift
+    bodyf=""; title=""
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -F) bodyf=${2:-}; shift 2 ;;
+        -t) title=${2:-}; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$bodyf" ] || [ -n "$title" ] || usage
+    end=$(front_end_line "$f")
+    [ -n "$end" ] || die "머리(---)가 없는 파일입니다: $f"
+    head_part=$(sed -n "1,${end}p" "$f")
+    if [ -n "$title" ]; then
+      head_part=$(printf '%s\n' "$head_part" | awk -v t="$title" 'sub(/^title: .*/, "title: " t) || 1')
+    fi
+    if [ -n "$bodyf" ]; then body=$(read_body_arg "$bodyf") || exit 1; else body=$(body_of "$f"); body=${body#$'\n'}; fi
+    tmp="$f.tmp.$$"
+    { printf '%s\n\n' "$head_part"; printf '%s\n' "$body"; } > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; die "$f 를 쓰지 못했습니다."; }
+    ;;
+
+  check)
+    [ $# -ge 2 ] || usage
+    f=$(file_of "$1") || exit 1; k=$2; shift 2
+    case $k in ''|*[!0-9]*|0) usage ;; esac
+    section="작업 항목"
+    [ "${1:-}" = "--section" ] && section=${2:-}
+    tmp="$f.tmp.$$"
+    # 그 섹션 안의 k 번째 체크박스 줄만 켠다. `작업 항목` 이면 옛 이름 `작업 계획` 도 받는다
+    awk -v k="$k" -v sec="$section" '
+      /^## / { h=substr($0,4); insec=(h==sec || (sec=="작업 항목" && h=="작업 계획")); if (insec) found=1 }
+      insec && /^- \[[ xX]\] / { c++; if (c==k) { hit=1; sub(/^- \[ \] /, "- [x] ") } }
+      { print }
+      END { if (!found) exit 3; if (!hit) exit 4 }' "$f" > "$tmp"
+    rc=$?
+    case $rc in
+      0) mv "$tmp" "$f" ;;
+      3) rm -f "$tmp"; die "## $section 섹션이 없습니다: $f" ;;
+      4) rm -f "$tmp"; die "## $section 에 $k 번째 체크박스가 없습니다: $f" ;;
+      *) rm -f "$tmp"; die "$f 를 고치지 못했습니다." ;;
+    esac
+    ;;
+
+  close)
+    [ $# -ge 1 ] || usage
+    n=$(num_of "$1") || exit 1
+    [ -f "$closed/L$n.md" ] && { echo "L$n 은 이미 닫혀 있습니다."; exit 0; }
+    [ -f "$dir/L$n.md" ] || die "로컬 이슈 L$n 이 없습니다 ($dir)."
+    ensure_dirs
+    mv "$dir/L$n.md" "$closed/L$n.md" || die "L$n 을 닫지 못했습니다."
+    ;;
+
+  reopen)
+    [ $# -ge 1 ] || usage
+    n=$(num_of "$1") || exit 1
+    [ -f "$dir/L$n.md" ] && { echo "L$n 은 이미 열려 있습니다."; exit 0; }
+    [ -f "$closed/L$n.md" ] || die "로컬 이슈 L$n 이 없습니다 ($dir)."
+    mv "$closed/L$n.md" "$dir/L$n.md" || die "L$n 을 다시 열지 못했습니다."
+    ;;
+
+  list)
+    all=0; [ "${1:-}" = "--all" ] && all=1
+    for f in "$dir"/L*.md; do
+      [ -e "$f" ] || continue
+      printf '%s\topen\t%s\n' "$(basename "$f" .md)" "$(field_of "$f" title)"
+    done | sort -t L -k2 -n
+    if [ "$all" = 1 ]; then
+      for f in "$closed"/L*.md; do
+        [ -e "$f" ] || continue
+        printf '%s\tclosed\t%s\n' "$(basename "$f" .md)" "$(field_of "$f" title)"
+      done | sort -t L -k2 -n
+    fi
+    ;;
+
+  milestone)
+    # 배정은 이슈 머리의 milestone 칸 하나 — 마일스톤 쪽에는 이슈 목록을 따로 두지 않는다(어긋날 자리를 안 만든다)
+    [ $# -ge 1 ] || usage
+    f=$(file_of "$1") || exit 1
+    case ${2:-} in
+      '') field_of "$f" milestone; exit 0 ;;
+      --clear) m="" ;;
+      *) m=$(num_of "$2") || exit 1; m="L$m" ;;
+    esac
+    end=$(front_end_line "$f")
+    [ -n "$end" ] || die "머리(---)가 없는 파일입니다: $f"
+    tmp="$f.tmp.$$"
+    awk -v end="$end" -v m="$m" '
+      NR < end && /^milestone: / { next }                       # 옛 배정은 지운다
+      NR == end && m != "" { print "milestone: " m }            # 닫는 --- 바로 앞에 새 배정
+      { print }' "$f" > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; die "$f 를 고치지 못했습니다."; }
+    ;;
+
+  -h|--help) usage ;;
+  *) usage ;;
+esac

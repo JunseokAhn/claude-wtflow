@@ -1,7 +1,7 @@
 ---
 name: step
 description: 작업 항목 하나(Step N)를 구현→검증→로컬 커밋하고 멈춘다 + accumulator-Step 분기·체크박스 동기화. 인자 <N>/--manual/--push/--no-test/--no-quiz. "N번 작업 진행/이 항목 마무리해서 커밋" 요청과, 대화 중 한 작업 항목을 다 짰을 때 "커밋할까요?" 묻지 말고 모델이 자율 호출(마지막 작업 항목을 닫으면 브리핑·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto 가 이 스킬을 반복 호출한다.
-allowed-tools: Bash(git *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
 disable-model-invocation: false
 ---
 
@@ -18,7 +18,7 @@ disable-model-invocation: false
 - `<번호>` (필수): 진행할 **작업 항목 번호** = Step N = mirror 분기 `<mirror base>-<NNN>` 식별자(wtflow:plan plan 의 Step N = 작업 항목 N). 그 항목 **하나만** 구현·검증·커밋하고 멈춘다(`/wtflow:auto` 의 `--step` 은 「그 Step 까지」라 뜻이 다르다). 기존 Step 이면 mirror 를 전진, 신규면 생성한다
   - 커밋 제목은 받지 않는다 — 태스크마다 실제 변경에 맞춰 `commit-convention.md` 의 `## Subject` 로 짓는다(작업 항목 제목을 그대로 베끼지 않는다)
 - `--manual`: 이 항목의 **핵심 코드는 개발자가 직접 작성**한다(§2 사용자 작성). 구현 단계에서 멈춰 쓸 자리·쓰는 방법·완료 신호를 안내하고, 완료 신호를 받으면 리뷰한 뒤 검증·커밋으로 잇는다(안내 블록·입력별 처리는 §2 사용자 작성 `### 직접 작성 Step 에서는`). **이 플래그가 직접 작성을 켜는 유일한 방법이다**. `--defer-ask` 와 함께 와도 멈춘다 — 확인 질문이 아니라 개발자가 직접 요청한 멈춤이다
-- `-a <accumulator>`: 워크트리 브랜치 (예 `refactor/#30-metric-history-pg-migration`, 이슈 없는 작업이면 `refactor/+metric-history-pg-migration`). 미지정 시 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지)
+- `-a <accumulator>`: 워크트리 브랜치 (예 `refactor/#30-metric-history-pg-migration`, 로컬 이슈면 `refactor/#L3-metric-history-pg-migration`). 미지정 시 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지)
 - `--no-test`: 테스트 단계 생략
 - `--no-quiz`: 퀴즈(코드 퀴즈·예측 퀴즈·이해 퀴즈)만 생략 — 의도 재확인·트레이드오프 질문은 그대로 낸다(계약 9)
 - `--defer-ask`: **`/wtflow:auto` 가 순회 중에 넘기는 인자다** — 사용자 요청으로 직접 붙이지 않는다. 붙으면 두 가지가 달라진다
@@ -26,9 +26,9 @@ disable-model-invocation: false
   - 작업 항목을 닫아도 묻지 않고, 그 항목의 코드 퀴즈 소재·동작 변화를 요약에 한 줄로 남긴다(계약 9) — 순회가 끝난 뒤 그 스킬이 모아 묻는다
 - `--push`: 분기 브랜치를 origin 에도 push (기본은 로컬만)
 
-> **체크박스가 있느냐를 accumulator 이름이 정한다.** `/#` 뒤 정수 → 이슈 #N 본문에 체크리스트가
-> 있다. `/+` 뒤 문자열 → **체크리스트가 없다** — 완료는 mirror 분기 `<accumulator>-<NNN>` 의 존재로만
-> 드러난다. 커밋·분기·테스트 규율은 두 경우가 완전히 같고, 체크박스 동기화(계약 6)만 다르다.
+> **체크리스트가 어디 있는지를 accumulator 이름이 정한다.** `/#` 뒤 이슈 번호가 정수면 호스트 이슈 본문,
+> `L<N>` 이면 로컬 이슈 파일이다. 커밋·분기·테스트 규율은 두 경우가 완전히 같고, 체크박스를 켜는 명령(계약 6)만 다르다.
+> **`/+<slug>` 는 예전 이슈 없는 작업이다** — 구현하지 않고 이전을 안내하고 멈춘다(`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
 
 ## 한 번 호출 = 한 Step, 그리고 멈춤 (자율 다중 Step 금지)
 
@@ -101,7 +101,7 @@ disable-model-invocation: false
 
 5. **origin push** — `--push` 명시 시만. 분기 브랜치만, MR 미생성
 
-6. **작업 항목 체크박스 동기화 (이슈 작업 전용)** — accumulator 가 `/#<N>` 일 때만. **그 항목을 닫는 커밋**(항목의 마지막 태스크 커밋)에서 Step N 줄을 체크한다(절차는 `## 작업 항목 체크박스 동기화`). 닫기 전 커밋은 체크하지 않는다. **로컬/push 무관하게 완료 시점에 즉시 반영**(진행 가시성 용도라 "로컬만" 원칙의 예외)
+6. **작업 항목 체크박스 동기화** — **그 항목을 닫는 커밋**(항목의 마지막 태스크 커밋)에서 Step N 줄을 체크한다(절차는 `## 작업 항목 체크박스 동기화`). 닫기 전 커밋은 체크하지 않는다. **로컬/push 무관하게 완료 시점에 즉시 반영**(진행 가시성 용도라 "로컬만" 원칙의 예외)
 
    ⚠️ **마지막 작업 항목을 닫는 커밋이면 이슈 본문 `## 완료 조건` 을 먼저 확인한다**(§10 완료 조건
    `### 기록과 미달 처리` — 마지막인지는 `## 마지막 작업 항목 판정`). 확인된 조건은 그 체크리스트에서 켜고, 미달 조건은 빈 칸으로 두고
@@ -109,10 +109,10 @@ disable-model-invocation: false
    미달이 있어도 그 항목을 켠다. 항목은 작업을 했는지, 조건은 동작이 확인됐는지를 기록한다.
    `## 완료 조건` 섹션이 없으면 대상 없음이라 그냥 넘어간다(경고 아님).
 
-   **accumulator 가 `/+<slug>` 면 이 계약 전체를 건너뛴다** — 체크할 문서가 없다. 조용히 넘어가고
-   (경고 아님 — 정상 경로다) 계약 4 의 mirror 분기가 완료 표시를 대신한다.
+   **닫은 Step 번호를 진행 메모의 `done` 에 더한다** — 힌트 줄이 이 값으로 `완료` 를 보인다.
+   체크박스 동기화가 실패해도 쓴다 — 로컬 기록이다(`/Users/guru/github/claude-wtflow/references/progress-memo.md`)
 
-7. **요약 출력** — 변경 파일 stat / commit hash / 새 브랜치명 / viewing 브랜치 전진 결과 / 테스트 결과 / push 여부 / **체크한 작업 항목**(`이슈 #N 항목 Step`, 이슈 없는 작업이면 `mirror -00N 생성/전진` 으로 대신)
+7. **요약 출력** — 변경 파일 stat / commit hash / 새 브랜치명 / viewing 브랜치 전진 결과 / 테스트 결과 / push 여부 / **체크한 작업 항목**(`이슈 #N 항목 Step`)
 
    **마지막 작업 항목을 닫는 커밋은 완료 조건별 결과를 함께 적는다** — 미달이 있으면 어느 조건이
    남았는지까지(§10 완료 조건 `### 기록과 미달 처리`). 작업 항목은 닫은 대로 켜졌다고 적는다.
@@ -186,7 +186,7 @@ disable-model-invocation: false
 - `Na` 경계 뭉갬 — plan 에서 고른 하위 분할을 한 커밋으로 합치려 함 → 되묻는다(§9 커밋 경계)
 - 스코프 확장 필요(작업 항목 밖으로 번짐) → 진행 전 보고
 - 파괴적 동작(force-push, 다른 브랜치 reset, amend/rebase 등 history 재작성, 운영 영향) → 명시적 동의 전 금지. 수정은 항상 새 commit(계약 3)
-- 체크박스 동기화 실패(이슈번호 추출 불가 / 이슈 CLI 실패 / 항목 수 < Step / 순서 모호 / 훅이 막음) → **경고만 하고 커밋은 그대로 완료**. 수동 체크 안내, 엉뚱한 항목을 추측해 체크하지 말 것. ⚠️ 이슈 없는 작업은 실패가 아니라 **해당 없음**이라 경고도 내지 않는다
+- 체크박스 동기화 실패(이슈번호 추출 불가 / 이슈 CLI 실패 / 항목 수 < Step / 순서 모호 / 훅이 막음) → **경고만 하고 커밋은 그대로 완료**. 수동 체크 안내, 엉뚱한 항목을 추측해 체크하지 말 것.
 
 ## 짧은 변형
 
@@ -230,30 +230,28 @@ mirror 는 **작업단위별 로컬 북마크**일 뿐이다. 최종 산출은 �
 **마지막 = 이 커밋이 닫는 Step 을 빼면 남은 작업 항목이 없다.** 번호가 가장 큰 Step 이라는 뜻이 아니다 —
 Step 을 번호 순서와 다르게 닫을 수 있다(`## mirror 불변식`).
 
-| | 전체 항목을 어디서 아나 | 남은 항목이 없다 |
-|---|---|---|
-| 이슈 작업 (`/#<N>`) | 이슈 본문 `작업 항목` 섹션의 체크리스트 | 이번 Step 줄을 뺀 나머지가 전부 `- [x]` |
-| 이슈 없는 작업 (`/+<slug>`) | **이 세션의 plan 출력** | plan 의 Step 중 이번 Step 을 뺀 나머지가 전부 mirror `-<NNN>` 을 가짐 |
+전체 항목은 이슈 본문 `작업 항목` 섹션의 체크리스트에서 안다 — **이번 Step 줄을 뺀 나머지가 전부 `- [x]`** 면 마지막이다.
 
 - **닫는 커밋만 대상이다** — 그 항목의 마지막 태스크 커밋. 닫기 전 커밋은 마지막이 아니다
-- **판정 근거가 없으면 마지막이 아닌 것으로 본다** — 이슈 조회 실패, 체크리스트 없음, 세션이 끊겨 plan
-  출력이 없는 adhoc. 계약 7 요약에 `마지막 항목 판정 불가 : <이유>` 한 줄을 남긴다.
-  모르는 분모를 지어내면 「다 끝났다」 는 착시가 생긴다(`wtflow:progress` 가 adhoc 의 `완료 x/전체` 를 안 쓰는 이유와 같다)
+- **판정 근거가 없으면 마지막이 아닌 것으로 본다** — 이슈 조회 실패, 체크리스트 없음.
+  계약 7 요약에 `마지막 항목 판정 불가 : <이유>` 한 줄을 남긴다. 모르는 분모를 지어내면 「다 끝났다」 는 착시가 생긴다
 - 「의도와 다르다」 답(계약 9)으로 이 항목을 닫지 않으면 마지막도 아니다 — 그 항목을 다시 닫는 고침 커밋에서 다시 판정한다
 
 ## 작업 항목 체크박스 동기화
 
-**이슈 작업에서만 일어난다.** 작업 항목 N = Step N = mirror `-00N` 의 1:1 매핑을 **이슈 본문의
-체크리스트**에 역반영한다. Step 이 완료되면 그 N번째 체크박스를 켠다.
+작업 항목 N = Step N = mirror `-00N` 의 1:1 매핑을 **이슈 본문의 체크리스트**에 역반영한다.
+Step 이 완료되면 그 N번째 체크박스를 켠다.
 
-0. **모드 판정** — accumulator 이름이 `/+<slug>` 면 **여기서 끝**(체크할 문서 없음, 경고도 없음).
-   `/#<N>` 일 때만 1로 간다
-1. **이슈번호 추출** — accumulator 의 `/#` 뒤 정수 = N (repo 는 git remote 자동). 불가면 경고·skip
+1. **이슈번호 추출** — accumulator 의 `/#` 뒤 이슈 번호(`42`·`L3`) = N (repo 는 git remote 자동). 불가면 경고·skip
 2. **이슈 본문 로드·쓰기**
 
    | 로드 | 쓰기 |
    |---|---|
    | 이슈 본문 조회 | 이슈 본문 쓰기 앞에 환경변수 `WTFLOW_CHECKBOX_SYNC=1` |
+
+   **로컬 이슈(`L<N>`)는 2~4 를 한 명령으로 한다** — `wtflow-local-issue check L<N> <Step>`. 섹션 찾기·
+   위에서 Step번째 줄·그 줄만 켜기를 스크립트가 하고, 항목 수가 모자라면 실패로 끝난다(`host-adapter.md` 의 `## 로컬 이슈`).
+   완료 조건은 `--section "완료 조건"` 을 붙인다. 본문을 쓰지 않으므로 환경변수도 붙이지 않는다
 
    **명령과 본문 필드 이름은 `host-adapter.md` 의 `## 이슈 명령 대응` 에서 꺼낸다** — 여기 박지
    않는다. 본문 필드가 GitHub 은 `body`, GitLab 은 `description` 이라 이름째로 다르다.

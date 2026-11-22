@@ -28,6 +28,14 @@
 #   -M, --merge           삭제 전에 작업 tip 을 develop(없으면 main)에 머지.
 #                         머지 성공 시에만 진행하며, 성공하면 모든 이슈 브랜치를 삭제(미보존도 포함).
 #                         머지 충돌이면 abort 하고 아무것도 삭제하지 않음.
+#                         머지 전에 origin 의 그 브랜치를 받아 로컬과 비교한다 —
+#                         뒤처졌으면 fast-forward 로 맞추고, 같거나 로컬만 앞서면 그대로 둔다.
+#                         갈라졌거나 origin 에 닿지 못하면 아무것도 하지 않고 중단한다.
+#   --no-sync             -M 의 origin 비교를 건너뛰고 로컬 develop 그대로 머지한다.
+#                         갈라짐으로 중단된 뒤 로컬 기준으로 가기로 정했을 때만 쓴다.
+#   --step N              -M 과 함께만. 작업 tip 대신 작업 항목 N 을 닫은 미러(-00N)까지만 머지하고
+#                         아무것도 지우지 않는다 — 남은 작업 항목을 같은 워크트리에서 이어 간다.
+#                         미러 -00N 이 없으면(그 항목이 아직 커밋 전) 아무것도 하지 않고 중단한다.
 #   -e, --except          위치 인자의 뜻을 뒤집는다 — 적은 작업만 남기고, 현재 있는 나머지 작업
 #                         전부를 대상으로 한다 (예: wtflow-clean -e 8 9 → 8·9번만 남김).
 #                         적은 것 중 하나라도 현재 작업에서 못 찾으면 아무것도 지우지 않고 중단한다.
@@ -43,9 +51,11 @@
 #   -h, --help            이 도움말
 #
 # 위치 인자:
-#   숫자(이슈번호 N) → 브랜치/위치와 무관하게 이슈 N 의 브랜치들을 역추적 (예: wtflow-clean 42)
+#   이슈번호         → 브랜치/위치와 무관하게 그 이슈의 브랜치들을 역추적 (예: wtflow-clean 42)
+#                      로컬 이슈는 L<N> (예: wtflow-clean L3) — #42 · #L3 처럼 # 을 붙여도 된다
 #   작업브랜치명      → 그 브랜치(및 같은 이슈번호 브랜치)를 대상으로
-#   작업 이름(slug)   → 이슈 없는 작업 <prefix>/+<slug> 를 접두사 없이 지목 (예: wtflow-clean dark-mode)
+#   작업 이름(slug)   → 예전 이슈 없는 작업 <prefix>/+<slug> 를 접두사 없이 지목 (예: wtflow-clean dark-mode)
+#                      새 작업은 모두 이슈가 있다 — 이전 전에 남은 예전 작업을 지우는 길로만 남겨 둔다
 #                      하나로 좁혀지지 않거나 없는 이름이면 중단한다 — 조용히 통과시키지 않는다
 #   생략             → 현재 체크아웃된 브랜치를 대상으로
 #   여러 개          → 위 형태를 섞어 한 번에 줄 수 있다 (예: wtflow-clean 17 19 dark-mode)
@@ -58,12 +68,23 @@
 # 워크트리 브랜치가 곧 이슈 마커다(별도 마커 브랜치 없음) — 그래서 기본 정리 대상이다.
 # 보호의 근거는 "마커냐"가 아니라 "develop/main 에 들어갔냐"로 옮겼다: 안 들어간 건 -f/-M 없이 안 지운다.
 # 현재 세션이 체크아웃한 브랜치는 삭제 불가라 워크트리를 develop 으로 옮겨 푼 뒤 지운다(-w/-m 모드 제외).
-# origin 은 건드리지 않는다 (로컬 분기/워크트리만).
+# origin 은 건드리지 않는다 (로컬 분기/워크트리만). -M 이 origin 을 fetch 해 읽기만 한다.
 
 set -uo pipefail
 
 die() { printf 'wtflow-clean: %s\n' "$*" >&2; exit 1; }
 note() { printf '%s\n' "$*" >&2; }
+
+# 인자가 이슈번호면 정규형(42 · L3)을 찍는다 — 호스트 이슈는 정수, 로컬 이슈는 L<정수>.
+# 앞의 # 하나는 떼어 받는다. 번호가 아니면 아무것도 찍지 않는다(브랜치명·작업 이름으로 본다).
+num_arg() {
+  local a=${1#\#} d
+  case $a in
+    L*) d=${a#L}; case $d in ''|*[!0-9]*) return 0 ;; esac; printf 'L%s' "$((10#$d))" ;;
+    ''|*[!0-9]*) return 0 ;;
+    *) printf '%s' "$a" ;;
+  esac
+}
 
 # 기본 브랜치인가 — 어떤 경로로 대상이 됐든 삭제하지 않는다.
 #
@@ -136,6 +157,8 @@ show_help() {
 mode=both        # both | mirror | worktree
 force=0
 merge=0
+no_sync=0        # 1 이면 -M 이 origin 과 비교하지 않는다
+step_n=""        # --step N — 작업 항목 N 까지만 머지(부분 머지), 삭제 안 함
 assume_yes=0
 dry=0
 self="$0"        # 대상마다 다시 부를 자기 경로
@@ -152,6 +175,10 @@ while [ $# -gt 0 ]; do
     -m|--mirror-only)   mode=mirror;    opts+=("$1") ;;
     -w|--worktree-only) mode=worktree;  opts+=("$1") ;;
     -M|--merge)         merge=1;        opts+=("$1") ;;
+    --no-sync)          no_sync=1;      opts+=("$1") ;;
+    --step)             shift; step_n="${1:-}"
+                        case "$step_n" in ''|*[!0-9]*|0) die "--step 은 1 이상의 작업 항목 번호를 받습니다." ;; esac
+                        opts+=(--step "$step_n") ;;
     -e|--except)        except=1 ;;     # opts 에 안 넣는다 — 대상마다 부르는 호출은 대상 하나를 받는다
     --merged)           merged=1 ;;     # 같은 이유로 opts 에 안 넣는다
     -f|--force)         force=1;        opts+=("$1") ;;
@@ -165,6 +192,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 while [ $# -gt 0 ]; do targets+=("$1"); shift; done   # `--` 뒤는 전부 대상
+{ [ "$no_sync" = 1 ] && [ "$merge" = 0 ]; } && note "wtflow-clean: --no-sync 는 -M 과 함께일 때만 뜻이 있습니다 (무시)"
 
 # 현재 있는 작업 = accumulator. 미러(-NNN)·스쿼시 브랜치(-squash)는 accumulator 를 지울 때 딸려 간다.
 list_works() {
@@ -189,6 +217,8 @@ enter_main_checkout() {
 # 둘 다 대상 목록을 새로 만드는 옵션이라 함께 받지 않는다 — 어느 목록이 이기는지 정할 근거가 없다.
 # --except 블록보다 먼저 막는다. 뒤에서 막으면 --except 의 목록이 먼저 출력돼 정리가 시작된 것처럼 보인다.
 { [ "$merged" = 1 ] && [ "$except" = 1 ]; } && die "--merged 와 --except 는 함께 쓸 수 없습니다."
+{ [ -n "$step_n" ] && [ "$merge" != 1 ]; } && die "--step 은 -M 과 함께만 씁니다 — 작업 항목 N 까지 머지하는 옵션입니다."
+{ [ -n "$step_n" ] && { [ "$merged" = 1 ] || [ "$except" = 1 ]; }; } && die "--step 은 --merged·--except 와 함께 쓸 수 없습니다."
 
 # --except: 적은 작업만 남기고, 현재 있는 나머지 작업 전부를 대상 목록으로 바꾼다.
 #
@@ -207,21 +237,22 @@ if [ "$except" = 1 ]; then
   ex_keep=""        # 남길 accumulator 이름들
   ex_keep_nums=" "  # 남길 이슈번호들 — 이슈 작업은 번호 단위로 남긴다
   for e in "${targets[@]}"; do
-    case "$e" in
-      *[!0-9]*) # 브랜치명(미러·스쿼시 브랜치를 줘도 그 accumulator 로 본다) 또는 작업 이름(slug)
+    en=$(num_arg "$e")
+    case "${en:+num}" in
+      '')       # 브랜치명(미러·스쿼시 브랜치를 줘도 그 accumulator 로 본다) 또는 작업 이름(slug)
                 ex_base=$(printf '%s' "$e" | sed -E 's/-([0-9][0-9][0-9]|squash)$//')
                 ex_m=$(printf '%s\n' "$ex_all" | awk -v e="$e" -v b="$ex_base" '
                   $0 == "" { next }
                   $0 == e || $0 == b { print; next }
                   { s = $0; if (sub(/^[^\/]+\/\+/, "", s) && s == e) print }') ;;
-      *)        ex_m=$(printf '%s\n' "$ex_all" | grep -E "/#${e}-" || true) ;;
+      *)        ex_m=$(printf '%s\n' "$ex_all" | grep -E "/#${en}-" || true) ;;
     esac
     [ -n "$ex_m" ] || die "--except: '$e' 에 해당하는 작업을 찾지 못했습니다 — 아무것도 지우지 않고 중단합니다.
   현재 있는 작업:
 $(printf '%s\n' "${ex_all:-(없음)}" | sed 's/^/    /')"
     ex_keep=$(printf '%s\n%s\n' "$ex_keep" "$ex_m" | grep -v '^$' | sort -u)
     while IFS= read -r b; do
-      n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#([0-9]+)-.*@\1@p')
+      n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)-.*@\1@p')
       [ -z "$n" ] || ex_keep_nums="${ex_keep_nums}${n} "
     done <<< "$ex_m"
   done
@@ -231,7 +262,7 @@ $(printf '%s\n' "${ex_all:-(없음)}" | sed 's/^/    /')"
   ex_targets=(); ex_seen=" "
   while IFS= read -r b; do
     [ -n "$b" ] || continue
-    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#([0-9]+)-.*@\1@p')
+    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)-.*@\1@p')
     if [ -n "$n" ]; then
       case "$ex_keep_nums" in *" $n "*) continue ;; esac
       case "$ex_seen" in *" $n "*) continue ;; esac
@@ -289,7 +320,7 @@ if [ "$merged" = 1 ]; then
   mg_targets=(); mg_done=""; mg_open=""; mg_fresh=""; mg_seen=" "
   while IFS= read -r b; do
     [ -n "$b" ] || continue
-    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#([0-9]+)-.*@\1@p')
+    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)-.*@\1@p')
     if [ -n "$n" ]; then
       # 이슈 작업은 이슈 단위로 본다 — 같은 번호의 브랜치가 여럿이면 전부 병합됐을 때만 대상.
       # 대상으로는 이슈번호를 넘긴다(--except 와 같은 이유 — 브랜치명이면 둘째 호출이 "못 찾음")
@@ -393,6 +424,33 @@ resolve_merge_target() {
   fi
 }
 
+# --merge 대상을 origin 과 비교해 merge_sync(same|ahead|behind)·merge_sync_n 을 채운다.
+# 갈라졌거나 fetch 가 실패하면 merge_block 을 채운다 — 낡았을 수 있는 로컬을 그대로 머지하지 않는다.
+# 로컬만 앞선 것은 정상이다: 이 머지는 push 하지 않으므로 앞선 --merge 결과가 로컬에만 쌓인다.
+merge_sync=""; merge_sync_n=0
+resolve_merge_sync() {
+  local counts local_only origin_only
+  # origin 이 아예 없는 저장소는 맞출 대상이 없다 — 접근 실패와 다르다.
+  if ! git -C "$main_top" remote get-url origin >/dev/null 2>&1; then merge_sync=noremote; return; fi
+  if ! git -C "$main_top" fetch -q origin "$merge_ref" 2>/dev/null; then
+    merge_block="origin 의 $merge_ref 를 받아오지 못했습니다 — 로컬이 뒤처졌는지 알 수 없습니다 (로컬 그대로 머지하려면 --no-sync)"
+    return
+  fi
+  counts=$(git -C "$main_top" rev-list --left-right --count \
+    "refs/heads/$merge_ref...refs/remotes/origin/$merge_ref" 2>/dev/null) \
+    || { merge_block="origin/$merge_ref 와 비교하지 못했습니다 (로컬 그대로 머지하려면 --no-sync)"; return; }
+  read -r local_only origin_only <<< "$counts"
+  if [ "$local_only" = 0 ] && [ "$origin_only" = 0 ]; then
+    merge_sync=same
+  elif [ "$origin_only" = 0 ]; then
+    merge_sync=ahead;  merge_sync_n=$local_only
+  elif [ "$local_only" = 0 ]; then
+    merge_sync=behind; merge_sync_n=$origin_only
+  else
+    merge_block="로컬 $merge_ref 와 origin/$merge_ref 가 갈라져 있습니다 (로컬만 ${local_only}커밋 · origin 만 ${origin_only}커밋) — 어느 쪽 기준으로 할지 정한 뒤 다시 부르세요 (로컬 그대로면 --no-sync)"
+  fi
+}
+
 # merge_tmp=1 일 때 머지 직전에 merge_ref 를 임시 워크트리로 붙인다. 경로는 저장소 밖 —
 # .claude/worktrees/ 아래면 대상 워크트리 탐지에 걸린다. 실패하면 merge_block 을 채운다.
 merge_tmp_dir=""
@@ -456,7 +514,7 @@ resolve_by_number() {
   printf '%s\n' "$wt_br"
 }
 
-# 이슈 없는 작업(<prefix>/+<slug>) → 작업 이름만으로 브랜치 역추적.
+# 예전 이슈 없는 작업(<prefix>/+<slug>) → 작업 이름만으로 브랜치 역추적. 새로 생기지 않는다 — 남은 것을 지우는 길.
 # 정확히 하나로 좁혀지지 않으면 die 한다 — 없는 이름을 삭제 대상으로 적은 계획을 내면
 # 실제로는 아무것도 안 지워졌는데 정리된 것으로 오해하게 된다.
 resolve_by_slug() {
@@ -483,7 +541,7 @@ resolve_by_slug() {
   fi
   # 이슈 작업 브랜치로만 존재하면, 그건 번호로 지목하는 쪽이 맞다고 알려준다
   alt=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E "^[^/]+/#[0-9]+-${esc}$" || true)
+    | grep -E "^[^/]+/#L?[0-9]+-${esc}$" || true)
   if [ -n "$alt" ]; then
     note "'$slug' 는 이슈 작업 브랜치입니다:"
     printf '%s\n' "$alt" | sed 's/^/    /' >&2
@@ -495,15 +553,16 @@ resolve_by_slug() {
 # 대상 작업 브랜치 결정
 marker_only=0    # 워크트리는 없고 브랜치만 남은 상태
 if [ -n "$target_arg" ]; then
-  case "$target_arg" in
-    *[!0-9]*) # 숫자 아님 → 있는 브랜치명이면 그대로, 아니면 작업 이름(slug)으로 역추적
+  target_num=$(num_arg "$target_arg")
+  case "${target_num:+num}" in
+    '')       # 이슈번호 아님 → 있는 브랜치명이면 그대로, 아니면 작업 이름(slug)으로 역추적
               if git -C "$main_top" show-ref --verify --quiet "refs/heads/$target_arg"; then
                 target_branch="$target_arg"
               else
                 target_branch=$(resolve_by_slug "$target_arg") || exit 1
               fi ;;
-    *)        # 순수 숫자 → 이슈번호. return 2 = 마커만 남음(이미 정리됨)
-              target_branch=$(resolve_by_number "$target_arg"); rb=$?
+    *)        # 이슈번호(42 · L3). return 2 = 마커만 남음(이미 정리됨)
+              target_branch=$(resolve_by_number "$target_num"); rb=$?
               case "$rb" in
                 0) ;;
                 2) # 워크트리는 이미 없고 브랜치만 남음 — 그 브랜치를 대상으로 계속 진행한다
@@ -528,15 +587,14 @@ if [ "$marker_only" != 1 ]; then
   case "$target_branch" in
     *-[0-9][0-9][0-9]) ;;                           # 미러를 직접 지정한 경우
     *-squash) ;;                                    # 스쿼시 브랜치를 직접 지정한 경우
-    *'#'*) [ "$mode" = both ] \
+    *'#'*) [ "$mode" = both ] && [ -z "$step_n" ] \
              && note "워크트리 브랜치입니다 — 미러와 함께 삭제 대상: $target_branch" ;;
   esac
 fi
 
-# 이슈번호: 숫자 인자 우선, 없으면 target_branch 에서 추출
-issue_num=""
-case "$target_arg" in ''|*[!0-9]*) ;; *) issue_num="$target_arg" ;; esac
-[ -n "$issue_num" ] || issue_num=$(printf '%s\n' "$target_branch" | sed -nE 's@^.*/#([0-9]+)-.*@\1@p')
+# 이슈번호: 번호 인자 우선, 없으면 target_branch 에서 추출
+issue_num=$(num_arg "$target_arg")
+[ -n "$issue_num" ] || issue_num=$(printf '%s\n' "$target_branch" | sed -nE 's@^.*/#(L?[0-9]+)-.*@\1@p')
 
 # 이슈 N 의 미러(-NNN)와 스쿼시 브랜치(-squash) 목록. 워크트리 브랜치 자체는 marker_branches 로
 # 따로 모아 뒤에서 합친다 — 여기에도 넣으면 삭제 목록에 같은 이름이 두 번 들어간다.
@@ -628,6 +686,38 @@ merge_ref=""; merge_wt=""; merge_block=""
 if [ "$merge" = 1 ]; then
   resolve_merge_target
   [ -n "$merge_block" ] || [ -n "$tip_commit" ] || merge_block="머지할 작업 tip 이 없습니다"
+  [ -n "$merge_block" ] || [ "$no_sync" = 1 ] || resolve_merge_sync
+fi
+
+# ── --step N: 작업 항목 N 을 닫은 미러까지만 머지하고 끝낸다 (삭제 없음) ──
+# 미러 -00N 의 tip 이 곧 "작업 항목 N 까지" 의 경계다. 남은 항목은 같은 워크트리에서 이어 가므로
+# 마커 정렬·워크트리 제거·브랜치 삭제를 전부 건너뛴다. 확인 프롬프트도 없다 — 지우는 것이 없다.
+if [ -n "$step_n" ]; then
+  step_acc="${marker_branch:-$target_branch}"
+  step_acc=$(printf '%s\n' "$step_acc" | sed -E 's/-[0-9]{3}$//')
+  step_ref="$step_acc-$(printf '%03d' "$step_n")"
+  step_commit=$(git -C "$main_top" rev-parse --verify -q "refs/heads/$step_ref" || true)
+  [ -n "$step_commit" ] || die "--step: $step_ref 가 없습니다 — 작업 항목 $step_n 이 아직 커밋 전입니다 (아무것도 안 함)."
+  [ -z "$merge_block" ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (아무것도 안 함)."
+  if [ "$dry" = 1 ]; then
+    note "[dry-run] $merge_ref ← $step_ref 머지 예정 — 작업 항목 $step_n 까지, 워크트리·브랜치는 남김."
+    exit 0
+  fi
+  if [ "$merge_tmp" = 1 ]; then
+    merge_open_tmp
+    [ -z "$merge_block" ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (아무것도 안 함)."
+  fi
+  if merge_out=$(git -C "$merge_wt" merge --no-ff --no-edit --log=500 "$step_ref" 2>&1); then
+    merge_close_tmp
+    note "✓ 부분 머지(no-ff): $merge_ref ← $step_ref ($(printf '%.9s' "$step_commit")) — 작업 항목 $step_n 까지"
+    note "  워크트리·브랜치는 남겼습니다 — 남은 작업 항목을 이어서 진행하세요."
+    exit 0
+  fi
+  git -C "$merge_wt" merge --abort >/dev/null 2>&1 || true
+  merge_close_tmp
+  note "✗ 머지 실패: $merge_ref ← $step_ref — abort 했습니다. 수동 해결 후 다시 시도하세요."
+  printf '%s\n' "$merge_out" | sed 's/^/    /' >&2
+  exit 1
 fi
 
 # ── 삭제 계획 ─────────────────────────────────────────────
@@ -649,7 +739,7 @@ del_wt=0; del_branch=0
 if [ -n "$issue_num" ]; then
   note "대상 이슈: #${issue_num}  (작업 브랜치: ${target_branch:-없음 · 마커만})"
 else
-  # 이슈 없는 adhoc 작업(<prefix>/+<slug>) 등 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
+  # 예전 이슈 없는 작업(<prefix>/+<slug>) 등 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
   note "대상 작업: ${target_branch:-?}  (이슈 번호 없음 · 이 브랜치와 미러만)"
 fi
 if [ "$mode" != mirror ]; then
@@ -686,6 +776,13 @@ if [ "$merge" = 1 ]; then
     fi
     plan_where=""
     [ "$merge_tmp" = 1 ] && plan_where=" · $merge_ref 가 체크아웃돼 있지 않아 임시 워크트리에서"
+    case "$merge_sync" in
+      same)     note "  origin 반영: $merge_ref 가 origin/$merge_ref 와 같음" ;;
+      ahead)    note "  origin 반영: $merge_ref 가 origin/$merge_ref 보다 ${merge_sync_n}커밋 앞섬 (push 안 된 머지 — 그대로 둠)" ;;
+      behind)   note "  origin 반영: $merge_ref ← origin/$merge_ref fast-forward (${merge_sync_n}커밋)" ;;
+      noremote) note "  origin 반영: origin 원격이 없어 건너뜀" ;;
+      *)        note "  origin 반영: --no-sync — 비교하지 않고 로컬 $merge_ref 그대로" ;;
+    esac
     note "  머지       : $merge_ref ← $plan_src (no-ff, $(printf '%.9s' "$tip_commit")$plan_where) — 성공 시 모든 이슈 브랜치 삭제"
   fi
 fi
@@ -758,6 +855,18 @@ if [ "$merge" = 1 ]; then
   if [ "$merge_tmp" = 1 ]; then
     merge_open_tmp
     [ -z "$merge_block" ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (삭제 안 함)."
+  fi
+  # 뒤처졌으면 그 워크트리에서 fast-forward 로 맞춘다. `fetch origin X:X` 는 X 가 체크아웃돼 있으면
+  # git 이 거부하고, update-ref 는 그 워크트리의 인덱스를 ref 와 어긋나게 한다.
+  if [ "$merge_sync" = behind ]; then
+    if sync_out=$(git -C "$merge_wt" merge --ff-only -q "refs/remotes/origin/$merge_ref" 2>&1); then
+      note "✓ origin 반영: $merge_ref ← origin/$merge_ref fast-forward (${merge_sync_n}커밋)"
+    else
+      merge_close_tmp
+      note "✗ origin 반영 실패: $merge_ref ← origin/$merge_ref — 머지·삭제 모두 건너뜁니다."
+      printf '%s\n' "$sync_out" | sed 's/^/    /' >&2
+      exit 1
+    fi
   fi
   if merge_out=$(git -C "$merge_wt" merge --no-ff --no-edit --log=500 "$merge_src" 2>&1); then
     merge_close_tmp

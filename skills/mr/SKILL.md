@@ -1,7 +1,7 @@
 ---
 name: mr
 description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다 + 이미 열린 MR 의 본문을 재작성한다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 브리핑 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
-allowed-tools: Bash(glab *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
+allowed-tools: Bash(glab *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
 disable-model-invocation: true
 ---
 
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 읽고, `pr-convention.md`(MR 제목·본문 형식)를 읽는다. `--rewrite` 면 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(본문 재작성 규율·훅 계약)도 읽는다.** 제목 규칙은 그 문서가 `commit-convention.md` 의 `## Subject` 를 가리키므로, 그것도 같은 순서로 찾는다.
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 읽고, `pr-convention.md`(MR 제목·본문 형식)를 읽는다. `--rewrite` 면 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(본문 재작성 규율·훅 계약)도 읽는다. 이슈 작업이면 `host-adapter.md`(이슈 날짜 칸 — 계약 7)도 읽는다.** 제목 규칙은 그 문서가 `commit-convention.md` 의 `## Subject` 를 가리키므로, 그것도 같은 순서로 찾는다.
 
 작업이 끝난 브랜치를 origin 에 올리고 MR 을 연다. `/wtflow:merge` 와 **방향이 반대다**:
 
@@ -23,7 +23,7 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 
 ## 호출
 
-`/wtflow:mr [이슈번호] [-t <제목>] [-b <타깃>] [--draft] [--no-push] [--clean [-f|--force]]`
+`/wtflow:mr [이슈번호] [-t <제목>] [-b <타깃>] [--step <N>] [--draft] [--no-push] [--clean [-f|--force]] [--remote]`
 
 | 인자 | 뜻 |
 |---|---|
@@ -31,7 +31,9 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 | `<이슈번호>` | 그 이슈의 소스 브랜치를 소스로 (위치 무관) |
 | `-t <제목>` | 제목 강제. 미지정 시 이슈 제목·커밋에서 유도 |
 | `-b <타깃>` | 타깃 브랜치. 미지정 시 `develop`, 없으면 `main` |
+| `--step <N>` | 작업 전체가 아니라 **작업 항목 N 까지**만 Draft MR 로 올린다 — 이슈는 닫지 않고 연결만. 한 이슈를 여러 배포에 나눠 실을 때 (계약 13) |
 | `--draft` | Draft MR 로 생성 |
+| `--remote` | **로컬 이슈(`L<N>`) 작업에서만** — 로컬 MR 대신 호스트 MR 을 올린다(계약 7). 호스트 이슈 작업은 원래 호스트 MR 이라 붙여도 같다 |
 | `--no-push` | push 를 건너뛴다(이미 올려둔 경우) |
 | `--clean` | MR 을 올린 뒤 브랜치 정리 (계약 12) |
 | `--clean -f` · `--clean --force` | MR 을 올린 뒤 브랜치 정리(미병합본이 있어도 전부) |
@@ -39,10 +41,14 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 
 ## 계약 (보장되어야 하는 것)
 
+0. **로컬 이슈(`#L<N>`) 작업이고 `--remote` 가 없으면 아래 계약을 하나도 돌지 않는다** — push 도 생성도 없다.
+   기본은 로컬 MR 이다(계약 7). 판별은 accumulator 이름의 `/#L` 하나로 한다
+
 1. **accumulator 를 origin 에 push 한다 — 규율의 예외다.** 워크트리 브랜치는 로컬 전용이고
    origin 에 노출되는 건 mirror 뿐이라는 규칙(`plan` 계약·`auto` 비고)의 **유일한 예외**가 이 스킬이다.
    MR 은 소스 브랜치가 origin 에 있어야 성립하고, 그 브랜치는 작업 전체를 담은 accumulator 여야 한다
-   - **mirror(`-<NNN>`)를 소스로 쓰지 않는다** — Step 단위 조각이라 통짜 MR 이 안 된다
+   - **mirror(`-<NNN>`)를 소스로 쓰지 않는다** — Step 단위 조각이라 통짜 MR 이 안 된다.
+     **예외는 `--step <N>` 하나다**(계약 13) — 작업 항목 N 까지만 올리는 것이 목적이라 `-00N` 의 tip 이 정확히 그 경계다
    - push 는 이 명령이 부를 때만. 다른 스킬은 여전히 accumulator 를 올리지 않는다
    - 되돌리기: MR 을 닫고 `git push origin --delete '<소스 브랜치>'`
 
@@ -110,6 +116,16 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 7. **이슈가 있으면 `-i <이슈번호>` 를 함께 넘긴다** — MR 과 이슈가 엮이고, `-t` 가 없으면 제목을
    이슈에서 가져온다. `-t` 가 주어지면 그것이 우선한다
    - 라벨을 이슈에서 가져오려면 `--copy-issue-labels` 를 붙인다(`-i` 와 함께만 동작)
+   - **로컬 이슈(`L<N>`) 작업은 기본이 로컬 MR 이다** — 호스트에 올리지 않는다. 로컬 MR(`.claude/mrs/L<N>.md`)은 #92 몫이라,
+     그 전까지는 push·생성 없이 멈추고 `/wtflow:merge --local` 로 합치거나 `--remote` 를 붙이라고 안내한다
+   - **`--remote` 면 호스트 MR 을 올리되 이슈는 엮지 않는다** — `-i`·`Closes` 줄을 넣지 않는다. 호스트에 없는 번호라 엉뚱한 이슈(`#<N>`)에 엮인다.
+     제목은 `wtflow-local-issue view L<N> --title` 로 가져오고, 날짜 칸은 없다(`host-adapter.md` 의 `## 로컬 이슈`).
+     MR 을 만든 뒤 한 줄로 알린다 — `호스트 이슈와 엮으려면 /wtflow:issue --to-host L<N> 으로 먼저 옮기세요`
+   - **MR 이 만들어지면 그 이슈에 종료일을 남긴다** — MR URL 을 받은 뒤, 계약 12 의 정리 전에.
+     규칙과 명령은 `host-adapter.md` 의 `## 이슈 날짜 칸`
+     - 마감일 칸에 오늘 날짜 — `이슈 마감일 쓰기` 행. 나중에 MR 이 머지돼 호스트가 이슈를 닫아도 다시 쓰지 않는다
+     - 시작일 칸이 비었으면 첫 커밋 날짜 — `git log --reverse --format=%cs '<타깃>..<accumulator>'` 의 첫 줄
+     - MR 을 만들지 않고 끝났으면(계약 4·5·11) 쓰지 않는다. 실패하면 이유 한 줄 — MR 은 그대로다
 
 8. **`--draft` 는 사용자가 줬을 때만.** 임의로 Draft 로 만들지 않는다
 
@@ -179,6 +195,23 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
     - `wtflow:clean` 을 `Skill()` 로 부르지 않는다 — 그 스킬은 모델 호출이 막혀 있다. 스크립트를 직접 부른다
     - `-f` 가 `--clean` 없이 오면 무시하고 그 사실을 알린다 — force-push 로 읽지 않는다(계약 3)
     - **정리 실패는 MR 을 되돌리지 않는다.** MR URL 과 스크립트 출력을 함께 보고하고 끝낸다
+
+13. **`--step <N>` 이면 작업 항목 N 까지만 올린다 — 소스 브랜치는 `<accumulator>-00N` 이다.**
+    한 이슈를 여러 배포에 나눠 실을 때 앞 배포분만 먼저 리뷰받는 길이다. 남은 항목은 같은 워크트리에서
+    이어 가고, 마지막에 `--step` 없이 다시 부르면 나머지가 담긴 MR 이 열린다
+
+    | 계약 | `--step <N>` 에서 |
+    |---|---|
+    | 1 소스 브랜치 | **`<accumulator>-00N`** — 없으면 그 항목이 커밋 전이라 멈춘다. 스쿼시 브랜치는 묻지 않는다 — 작업 전체를 접은 것이라 「N 까지」 가 아니다 |
+    | 5 `wtflow:merge` 먼저 | **부르지 않는다** — 머지 커밋이 accumulator 의 `-00N` 뒤에 쌓여 소스에 안 실린다. 대신 `git merge-tree --write-tree origin/<타깃> '<소스 브랜치>'` 로 충돌만 미리 본다. 충돌이면 MR 을 만들지 않고 충돌 파일과 함께 `--step` 없이 올리거나 이슈를 배포 단위로 나누는 길을 알린다 |
+    | 2 제목 | 이슈 제목 뒤에 ` (작업 항목 1~N)` — 같은 이슈의 MR 이 둘 열려도 구별된다 |
+    | 7 `-i <이슈번호>` | **이슈는 연결하되 닫지 않는다** — `-i` 는 넘기지 않는다. 호스트가 닫기 키워드를 붙여 이 MR 이 머지되는 순간 남은 항목이 있는 이슈가 닫힌다. 대신 본문 첫 줄을 `Related to #<N> — 작업 항목 1~N` 으로 둔다. 닫기 키워드(`Closes`·`Fixes`)가 아니라 이슈에는 MR 이 연결로만 남는다. 이슈가 없는 작업이면 이 줄을 뺀다. **마감일은 쓰지 않는다** — 남은 항목이 있어 이슈가 끝나지 않았다. 시작일이 비었을 때 첫 커밋 날짜로 채우는 것만 한다 |
+    | 8 `--draft` | **늘 Draft 로 연다** — 일부만 담긴 MR 이라 그대로 머지할 것인지 리뷰어가 한 번 더 보게 한다. 사용자가 `--draft` 를 안 줘도 붙인다 |
+    | 9 브리핑 범위 | `<base>..<accumulator>-00N` — 소스 브랜치와 같다 |
+    | 12 `--clean` | **하지 않는다** — 남은 항목이 이 워크트리에서 이어진다. 붙었으면 무시하고 그 사실을 알린다 |
+
+    - **N 이 마지막 작업 항목이면 `--step` 을 빼라고 알리고 멈춘다** — 전체 MR 과 같은데 이슈 연결·정리만 빠진다
+    - 이미 열린 MR 확인(계약 4)·force-push 금지(계약 3)는 그대로 — 대상이 `-00N` 일 뿐이다
 
 ## 재작성 모드 (`--rewrite`)
 
