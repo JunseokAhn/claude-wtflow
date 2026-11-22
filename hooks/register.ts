@@ -152,7 +152,8 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   } else {
     const count = await stepCommits($, current.name, current.tip, mirrors.map(m => m.tip))
     const planned = plannedOf(memo.get('tasks'), current.step)
-    const tasks = `${count}/${planned}`
+    // 계획보다 커밋이 늘면 분모도 따라간다 — 하위 작업 계획은 이슈에 남지 않아 넘친 수를 보일 까닭이 없다
+    const tasks = `${count}/${Math.max(planned, count)}`
     const done = (memo.get('done') ?? '').split(/\s+/).includes(String(current.step))
     rest = `Step ${current.step}${total}${SEP}Task ${tasks} ${done ? STATE.done : STATE.working}`
   }
