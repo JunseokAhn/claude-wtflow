@@ -97,8 +97,8 @@ disable-model-invocation: true
      - 재사용한 브랜치에 이미 값이 있으면 **계약 3 에서 바꾸기로 했을 때만** 덮어쓴다
      - 표준 칸 `description` 을 쓰지 않는다 — format-patch·request-pull 도 읽는 칸이라 이미 쓰는 사람과 겹친다
      - 정리할 것이 따로 없다 — `git branch -m` 이면 따라가고 `-D`(`wtflow-clean`)면 같이 지워진다
-   - **이슈 없이 해 둔 변경을 옮긴다** — plan 을 워크트리 밖에서 불렀는데 그 자리에 이슈 없는 변경이 있으면
-     새 작업 브랜치로 가져간다. 판정은 힌트 줄 mod 가 Tab 제안을 바꿀 때와 같다(`hooks/register.ts` 의 `issueLessChange` —
+   - **이슈 없이 해 둔 변경을 옮긴다** — 이슈는 이미 있고(계약 1 이 먼저 만든다) 작업 브랜치를 새로 만드는 자리인데,
+     plan 을 부른 곳에 이슈를 만들기 전에 해 둔 변경이 있으면 새 작업 브랜치로 가져간다. 판정은 힌트 줄 mod 가 Tab 제안을 바꿀 때와 같다(`hooks/register.ts` 의 `issueLessChange` —
      작업 브랜치가 아닌 곳의 추적 파일 변경, 기본·작업 브랜치가 아닌 브랜치가 기본 브랜치보다 앞선 커밋).
      Tab 제안만 따라 이슈 없이 고치다 `/wtflow:issue` → `/wtflow:plan` 으로 넘어온 경우가 이 자리다
      - **임의 브랜치의 커밋** — base 대신 그 브랜치 끝 커밋에서 작업 브랜치를 만든다:
