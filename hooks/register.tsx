@@ -190,16 +190,22 @@ export const register: Register = on => {
     const mark = (label: string, href: string | undefined) =>
       href === undefined ? label : <Link href={href}>{label}</Link>
 
+    // 엔진 줄은 폭을 다 차지하려 해서 그대로 두면 붙인 글자가 아랫줄로 밀린다 —
+    // 엔진 줄을 줄어들 수 있는 상자에 담고, 붙인 글자는 줄어들지 않게 둔다
     return (
-      <Box flexDirection="row">
-        {line}
-        <Text dimColor wrap="truncate">
-          {' · '}
-          {p.milestone === undefined ? null : mark(p.milestone, p.milestoneUrl)}
-          {p.milestone === undefined ? null : ' · '}
-          {mark(p.issue, p.issueUrl)}
-          {` · ${p.rest}`}
-        </Text>
+      <Box flexDirection="row" flexWrap="nowrap">
+        <Box flexShrink={1} flexGrow={0}>
+          {line}
+        </Box>
+        <Box flexShrink={0}>
+          <Text dimColor wrap="truncate">
+            {' · '}
+            {p.milestone === undefined ? null : mark(p.milestone, p.milestoneUrl)}
+            {p.milestone === undefined ? null : ' · '}
+            {mark(p.issue, p.issueUrl)}
+            {` · ${p.rest}`}
+          </Text>
+        </Box>
       </Box>
     )
   }).catch(async ($, e, next) => {
