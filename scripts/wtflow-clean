@@ -54,7 +54,8 @@
 #   이슈번호         → 브랜치/위치와 무관하게 그 이슈의 브랜치들을 역추적 (예: wtflow-clean 42)
 #                      로컬 이슈는 L<N> (예: wtflow-clean L3) — #42 · #L3 처럼 # 을 붙여도 된다
 #   작업브랜치명      → 그 브랜치(및 같은 이슈번호 브랜치)를 대상으로
-#   작업 이름(slug)   → 이슈 없는 작업 <prefix>/+<slug> 를 접두사 없이 지목 (예: wtflow-clean dark-mode)
+#   작업 이름(slug)   → 예전 이슈 없는 작업 <prefix>/+<slug> 를 접두사 없이 지목 (예: wtflow-clean dark-mode)
+#                      새 작업은 모두 이슈가 있다 — 이전 전에 남은 예전 작업을 지우는 길로만 남겨 둔다
 #                      하나로 좁혀지지 않거나 없는 이름이면 중단한다 — 조용히 통과시키지 않는다
 #   생략             → 현재 체크아웃된 브랜치를 대상으로
 #   여러 개          → 위 형태를 섞어 한 번에 줄 수 있다 (예: wtflow-clean 17 19 dark-mode)
@@ -513,7 +514,7 @@ resolve_by_number() {
   printf '%s\n' "$wt_br"
 }
 
-# 이슈 없는 작업(<prefix>/+<slug>) → 작업 이름만으로 브랜치 역추적.
+# 예전 이슈 없는 작업(<prefix>/+<slug>) → 작업 이름만으로 브랜치 역추적. 새로 생기지 않는다 — 남은 것을 지우는 길.
 # 정확히 하나로 좁혀지지 않으면 die 한다 — 없는 이름을 삭제 대상으로 적은 계획을 내면
 # 실제로는 아무것도 안 지워졌는데 정리된 것으로 오해하게 된다.
 resolve_by_slug() {
@@ -738,7 +739,7 @@ del_wt=0; del_branch=0
 if [ -n "$issue_num" ]; then
   note "대상 이슈: #${issue_num}  (작업 브랜치: ${target_branch:-없음 · 마커만})"
 else
-  # 이슈 없는 adhoc 작업(<prefix>/+<slug>) 등 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
+  # 예전 이슈 없는 작업(<prefix>/+<slug>) 등 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
   note "대상 작업: ${target_branch:-?}  (이슈 번호 없음 · 이 브랜치와 미러만)"
 fi
 if [ "$mode" != mirror ]; then

@@ -1,6 +1,6 @@
 ---
 name: plan
-description: 워크트리·분기 셋업 + 계획 note 로드(읽기 전용) + Step 작업계획 출력. 이슈번호로도, 이슈 없이 작업 설명만으로도(adhoc) 시작 가능 — 이슈 모드만 호스트 CLI(gh·glab·tea) 필요. 인자 -b/-p/-r. "이슈 N 작업 시작/plan", "이슈 없이 이거 작업 시작" 요청에. 사용자만 호출.
+description: 워크트리·분기 셋업 + 계획 note 로드(읽기 전용) + Step 작업계획 출력. 이슈번호(호스트 42 · 로컬 L3)로 시작하고, 작업 설명만 주면 wtflow:issue 로 이슈부터 만든 뒤 잇는다. 인자 -b/-p/-r. "이슈 N 작업 시작/plan", "이거 작업 시작" 요청에. 사용자만 호출.
 allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
 disable-model-invocation: true
 ---
@@ -9,26 +9,25 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프·§5 이해 퀴즈) — 어느 Step 을 착수 전에 멈출지, `learning-commit-boundary.md`(§9 커밋 경계)를 읽는다. 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법)와 `practice-survey.md`(관례 조사 절차)를 읽는다 — 「plan만 간단히」 면 읽지 않는다. **조건부로만 읽는 것** — 설계 개요에 `관례 없음`·`관례 충돌` 이 나오면 `learning-decision.md`(§12 결정 질문)·`learning-direction.md`(고르는 자리 구분), 동작이 바뀌는 이슈거나 이슈 본문에 `## 완료 조건` 이 이미 있으면 `learning-done-criteria.md`(§10 완료 조건), 동작이 바뀌는 코드를 짜는 Step 이 있으면 `learning-user-writes.md`(§2 사용자 작성 — `✍` 후보), 인자가 문장이면 `${CLAUDE_PLUGIN_ROOT}/references/plan-adhoc.md`(이슈 없는 작업), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프·§5 이해 퀴즈) — 어느 Step 을 착수 전에 멈출지, `learning-commit-boundary.md`(§9 커밋 경계)를 읽는다. 설계 개요는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`(구역·그리는 법)와 `practice-survey.md`(관례 조사 절차)를 읽는다 — 「plan만 간단히」 면 읽지 않는다. **조건부로만 읽는 것** — 설계 개요에 `관례 없음`·`관례 충돌` 이 나오면 `learning-decision.md`(§12 결정 질문)·`learning-direction.md`(고르는 자리 구분), 동작이 바뀌는 이슈거나 이슈 본문에 `## 완료 조건` 이 이미 있으면 `learning-done-criteria.md`(§10 완료 조건), 동작이 바뀌는 코드를 짜는 Step 이 있으면 `learning-user-writes.md`(§2 사용자 작성 — `✍` 후보), 계약 2 가 재플랜으로 갈리면 `${CLAUDE_PLUGIN_ROOT}/references/plan-replan.md`(델타 플랜), 마일스톤 note 를 읽었으면 `${CLAUDE_PLUGIN_ROOT}/references/progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지). 해당 안 되면 읽지 않는다.**
 
 ## 작업 문서
 
-이 스킬이 만드는 것은 결국 **워크트리 하나 + 작업 항목 목록 하나**다. 작업 항목(Step)이 어디 사는지가
-두 경우로 나뉜다 — **이슈가 있으면 이슈 본문, 없으면 이 세션의 plan 출력**이다.
+이 스킬이 만드는 것은 결국 **워크트리 하나 + 작업 항목 목록 하나**다. 작업 항목(Step)은 언제나
+**이슈 본문의 체크리스트**에 산다 — 이슈가 호스트에 있든 로컬(`L<N>`)에 있든.
 
-| | 이슈 작업 | 이슈 없는 작업 (adhoc) |
+| | 호스트 이슈 | 로컬 이슈 |
 |---|---|---|
-| 트리거 | 인자가 정수 — `/wtflow:plan 42` | 인자가 문장 — `/wtflow:plan "다크모드 토글"` |
-| 식별자 | 이슈번호 `N` | `slug` |
-| accumulator (=워크트리 브랜치) | `<prefix>/#<N>-<slug>` | `<prefix>/+<slug>` |
-| 워크트리 경로 | `.claude/worktrees/<N>-<slug>` | `.claude/worktrees/<slug>` |
-| **작업 항목 (진실원)** | 이슈 본문 체크리스트 | plan 출력 + mirror 분기 `<accumulator>-<NNN>` |
+| 트리거 | `/wtflow:plan 42` | `/wtflow:plan L3` |
+| accumulator (=워크트리 브랜치) | `<prefix>/#42-<slug>` | `<prefix>/#L3-<slug>` |
+| 워크트리 경로 | `.claude/worktrees/42-<slug>` | `.claude/worktrees/L3-<slug>` |
+| **작업 항목 (진실원)** | 호스트 이슈 본문 체크리스트 | `.claude/issues/L3.md` 체크리스트 |
 
-- **accumulator 이름이 유일한 입력이다.** `/#` 뒤 정수면 이슈 작업, `/+` 뒤 문자열이면 adhoc.
-  이 해석은 wtflow:step·progress·auto 도 똑같이 쓴다
-- **다른 건 "작업 항목이 어디 사나" 뿐**이다. Step 분해·mirror·커밋·auto 순회는 두 경우가 완전히 같다
-- `+` 는 "이슈 없음" 마커다. accumulator 를 자동으로 찾을 때 이슈 작업(`#`)과 구분하는 구분자이기도 하다.
-  `~`·`^` 는 git refname 금지문자라 못 쓴다
+- **accumulator 이름이 유일한 입력이다.** `/#` 뒤 번호가 이슈를 정하고, 어디서 읽는지는 번호 꼴이 정한다
+  (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·progress·auto 도 똑같이 쓴다
+- **이슈가 없으면 먼저 만든다** — 인자가 문장이면 `/wtflow:issue` 로 넘긴다(`## 호출`). 이슈 없는 워크트리는 없다
+- **`/+<slug>` 워크트리는 예전 이슈 없는 작업이다** — 계약 2 에서 만나면 이전을 안내하고 멈춘다
+  (`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
 
 ⚠️ **plan 은 어떤 파일도 쓰지 않는다.** 이 스킬이 `EnterWorktree` 로 같은 세션을 워크트리에
 밀어넣으므로 plan 출력이 그대로 살아 있고, 세션이 끊겨도 Step 번호와 커밋은 mirror 분기에 남는다.
@@ -43,21 +42,19 @@ disable-model-invocation: true
 | `"<작업 설명>"` | **이슈부터 만든다** — `Skill(wtflow:issue)` 에 그 문장을 넘기고, 만든 번호(`42`·`L3`)로 이어서 이 계약을 돈다(계약 1) |
 | 없음 | 워크트리 안이면 현재 accumulator 에서 자동 추론. 워크트리 **밖**이면 무슨 작업인지 한 줄 되묻고 그 답을 `"<작업 설명>"` 으로 받는다 |
 | `-b <base>` | 분기 베이스. 미지정 시 `origin/develop`(없으면 `origin/main`) |
-| `-p <prefix>` | 브랜치 prefix (accumulator·mirror 공통). 미지정 시 이슈 제목의 conventional prefix(`fix:`→`fix` / `feat:`→`feat` …). 제목에 prefix 가 없으면 작업 성격 추론 — adhoc 도 같다 |
+| `-p <prefix>` | 브랜치 prefix (accumulator·mirror 공통). 미지정 시 이슈 제목의 conventional prefix(`fix:`→`fix` / `feat:`→`feat` …). 제목에 prefix 가 없으면 작업 성격 추론 |
 | `-r <repo>` | 대상 저장소 (예 `<org>/<repo>`). 미지정 시 git remote 에서 추론 |
 
 ## 계약 (보장되어야 하는 것)
 
-1. **대상 확정** — 인자 형태로 이슈/adhoc 을 구분하고(위 표), 작업 문서를 확보한다.
+1. **대상 확정** — 인자로 이슈를 정하고(위 표), 작업 문서를 확보한다.
    - 이슈 작업 → 이슈 조회로 제목·라벨·본문(명령은 `host-adapter.md` 의 `## 이슈 명령 대응` — 번호가 `L<N>` 이면 로컬 열).
      **실패 시 중단·보고** — 다른 호스트의 CLI 로 재시도하지 않는다
    - **인자가 문장이면 이슈를 먼저 만든다** — `Skill(wtflow:issue)` 로 `/wtflow:issue "<작업 설명>"` 을 부른다.
      어디에 만들지(호스트·로컬)와 본문 확인은 그 스킬이 묻는다. 돌아온 번호로 위 「이슈 작업」 을 돈다
      - 그 스킬이 `다음 단계` 블록을 빼고 끝낸다 — 이 스킬이 그 번호로 곧바로 잇는다(그 스킬 계약 9)
      - 이슈 생성을 거절하면 멈춘다 — 이슈 없이 워크트리를 만들지 않는다
-   - adhoc → 이슈 CLI 를 부르지 않는다. `plan-adhoc.md` 의 질문으로 목표·범위를 확정하고,
-     그게 이슈 본문 자리를 대신한다. 워크트리 안이면 mirror 분기로 기존 Step 진행을 읽는다
-   - 인자 없음 + 워크트리 안 → accumulator 에서 추론(`worktree-discipline.md` 의 accumulator 탐지)
+      - 인자 없음 + 워크트리 안 → accumulator 에서 추론(`worktree-discipline.md` 의 accumulator 탐지)
 
 2. **워크트리 판별** — `git rev-parse --show-toplevel` + `git worktree list` 로 현재가 main 워킹트리가
    아닌 워크트리인지 보고, **현재 워크트리의 식별자와 요청을 비교**한다.
@@ -68,6 +65,7 @@ disable-model-invocation: true
    | 워크트리 안 + **다른 작업** 요청 | 현재 워크트리는 그대로 두고 3·4·5 로 **새 워크트리**를 판 뒤 진입 → 6~8 |
    | 워크트리 안 + 같은 작업 + 진행 이력 없음 | 3·4·5 skip → 6~8 (최초 플랜) |
    | 워크트리 안 + 같은 작업 + 진행 이력 있음 | 3·4·5 skip → `plan-replan.md` |
+   | 워크트리 안 + accumulator 가 `/+<slug>` | **멈추고 이전을 안내한다** — `worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기` |
 
    - "진행 이력 있음" = 작업 항목 일부 완료 **OR** mirror 분기(`<accumulator>-<NNN>`)·브랜치 고유 커밋 존재
    - ⚠️ **다른 작업 요청이어도 현재 워크트리 브랜치를 체크아웃/이동하지 않는다.** 격리된 워크트리를
@@ -78,12 +76,11 @@ disable-model-invocation: true
 3. **이름 안 제시 + 사용자 확인 한 번** — accumulator 이름은 위 `## 작업 문서` 표 그대로.
    - **여기가 이 브랜치의 유일한 소유 지점이다** — 이름 유도도 생성도 전부 이 스킬이 한다.
      wtflow:issue 는 이름을 정하지 않는다(정해도 넘길 채널이 없어 slug 만 어긋난다)
-   - `#` 때문에 브랜치명은 **항상 따옴표로 감싼다**(adhoc 도 형태를 맞춘다)
-   - `worktree/` prefix 금지 · 경로에 `#`·`+` 금지 · slug 끝 `squash` 금지는 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`
-   - slug 는 제목/작업 설명을 의미 기반 영어 kebab-case 로 옮긴 것(최대 5단어).
-     **adhoc 은 slug 가 유일 식별자**라 기존 accumulator 와 겹치면 되묻는다(`-2` 자동 접미 금지)
-   - **세션 이름도 같은 확인에 담는다** — `#<N>-<짧은 이름>`(adhoc 은 `+<짧은 이름>`). 짧은 이름은
-     이슈 제목(adhoc 은 작업 설명)의 핵심을 **응답 언어의 명사구**로 줄인 것 — 공백 포함 20자 이내,
+   - `#` 때문에 브랜치명은 **항상 따옴표로 감싼다**
+   - `worktree/` prefix 금지 · 경로에 `#` 금지 · slug 끝 `squash` 금지는 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`
+   - slug 는 이슈 제목을 의미 기반 영어 kebab-case 로 옮긴 것(최대 5단어)
+   - **세션 이름도 같은 확인에 담는다** — `#<N>-<짧은 이름>`(로컬 이슈는 `#L<N>-<짧은 이름>`). 짧은 이름은
+     이슈 제목의 핵심을 **응답 언어의 명사구**로 줄인 것 — 공백 포함 20자 이내,
      prefix·이슈 번호는 뺀다(예 `#63-세션 이름 자동 지정`). 질문을 따로 내지 않는다 — 멈춤이 둘이 된다
 
 4. **브랜치 + 워크트리 생성**
@@ -104,7 +101,7 @@ disable-model-invocation: true
      컨벤션을 깨고 mirror 가 붙을 곳을 잃는다
    - **세션 이름은 진입 직후가 아니라 다음 입력부터 붙는다** — 이름을 줄 수 있는 훅이 `UserPromptSubmit`
      뿐이고 디렉토리 이동 훅(`CwdChanged`)은 못 준다. 질문 창에 답하는 것은 입력으로 치지 않는다
-     - 사용자가 `/rename`·`claude -n` 으로 정한 이름은 덮어쓰지 않는다 — 비었거나 `#<N>-`·`+` 꼴일 때만 바꾼다.
+     - 사용자가 `/rename`·`claude -n` 으로 정한 이름은 덮어쓰지 않는다 — 비었거나 `#<N>-` 꼴일 때만 바꾼다.
        같은 세션에서 다른 작업 워크트리로 옮기면 그 꼴이라 새 작업 이름으로 바뀐다
      - 셸 `cd` 로 워크트리에 들르기만 한 세션에는 붙이지 않는다 — 훅이 세션 기록에서 `EnterWorktree` 로 들어왔는지,
        그 워크트리에서 처음 띄웠는지를 본다
@@ -121,7 +118,6 @@ disable-model-invocation: true
         (`host-adapter.md` 의 `## 마일스톤`). GitHub 응답에서 `iid` 를 찾으면 비어 있고,
         그러면 마일스톤이 없는 것으로 잘못 판정한다
         배정이 없거나 대응 파일이 없으면 마일스톤은 없는 것이다 — 넘어간다
-   - c. **adhoc** — 이슈가 없어 a 도 b 도 없다. 사용자가 경로를 직접 주면 그것만 읽는다
    - 로드한 계약은 각 Step 의 `설명` 에 반영하고, 계약과 충돌하는 분해를 내지 않는다
 
    ⚠️ **읽기만 한다 — 어느 note 도 만들거나 고치지 않는다**(규율 문서 `## 상세는 이슈가 아니라 note 에`).
@@ -130,7 +126,7 @@ disable-model-invocation: true
    ⚠️ **마일스톤 목록을 훑지 않는다** — `_milestone/` 를 글롭해 "아마 이거겠지" 로 고르는 것 금지.
    이 이슈의 계약인지는 **배정**만이 답한다. 배정이 없으면 마일스톤은 없는 것이다.
 
-7. **작업 정의 출력** — 작업 문서의 내용(이슈 본문 / adhoc 의 확정된 목표·범위·제외)을 후속 작업의
+7. **작업 정의 출력** — 작업 문서의 내용(이슈 본문)을 후속 작업의
    컨텍스트로 표시. 코드 분석 시작 안내만 하고 수정은 사용자 승인 후
    - **마일스톤에 배정된 이슈면 선행 조건·후속 작업을 함께 보인다** — 무엇이 끝나야 시작하고,
      끝나면 무엇이 이어지는지를 착수 전에 알게 한다. 병합·배포 순서는 마일스톤 문서에만 있어 여기 내지 않는다
@@ -150,13 +146,11 @@ disable-model-invocation: true
        - `나로 바꾼다` 는 지금 담당자를 해제한 뒤 자기를 넣는다 — 명령은 `host-adapter.md` 의 `이슈 담당자 해제` 행
      - 명령은 `host-adapter.md` 의 `이슈 담당자 지정` 행. 넣었으면 `담당자 : <계정> 지정` 한 줄,
        실패하면 이유 한 줄을 알리고 계획은 그대로 낸다
-     - adhoc 은 해당 없다 — 지정할 이슈가 없다
    - **이슈 작업이면 시작일 칸이 비었을 때 오늘 날짜를 넣는다** — 담당자 지정 바로 뒤. 묻지 않는다.
      규칙은 `host-adapter.md` 의 `## 이슈 날짜 칸`
      - **날짜 칸이 없는 호스트(GitHub)면 호출도 알림 줄도 없다** — 정상 경로다
      - 비었는지는 `이슈 날짜 조회` 행으로 본다. **값이 있으면 쓰지 않는다** — 재플랜에서도 처음 시작한 날이 남는다
      - 명령은 `이슈 시작일 쓰기` 행. 넣었으면 `시작일 : <날짜> 기록` 한 줄, 실패하면 이유 한 줄을 알리고 계획은 그대로 낸다
-     - adhoc 은 해당 없다
    - **마일스톤에 배정된 이슈면 착수 표의 자기 행을 고쳐 게시한다** — 위 담당자 지정 뒤에,
      자기 행과 후속 이슈 행의 상태 칸만 바꾼다(`progress-row-update.md`). 묻지 않는다.
      note 가 없는 PC 면 건너뛴다. 바뀐 행이 있으면 한 줄로 알린다
@@ -170,7 +164,7 @@ disable-model-invocation: true
    이미 구현이 시작돼 §1 예측 퀴즈이 성립하지 않는다
 
    ⚠️ **여기서 끝이다 — plan 표를 파일로 저장하지 않는다.** 이슈 작업이면 작업 항목의 진실원은
-   이미 이슈 본문이고, adhoc 이면 이 출력 + mirror 분기가 곧 기록이다. 파일을 하나 더 두면
+   이미 이슈 본문이다(로컬 이슈면 그 파일). 파일을 하나 더 두면
    그 순간부터 둘이 어긋난다.
 
 9. **완료 조건 — 계획 단계에서 1회** (§10 완료 조건). 실행은 계약 8 의 표를 낸 직후이고,
@@ -181,10 +175,7 @@ disable-model-invocation: true
    묻는 것은 **작업 항목이 전부 끝났을 때 반드시 동작해야 하는 것**이다. 항목마다 묻지 않는다 —
    중간 항목은 관측 가능한 동작이 없는 경우가 흔하다.
 
-   | | |
-   |---|---|
-   | 이슈 작업 | 고른 조건을 이슈 본문 `## 완료 조건` 에 쓴다 — **섹션이 없으면 `작업 항목` 뒤에 만든다** |
-   | adhoc | 이 세션의 plan 출력에만 남는다 — 세션이 끊기면 다시 고르게 한다 |
+   고른 조건은 이슈 본문 `## 완료 조건` 에 쓴다 — **섹션이 없으면 `작업 항목` 뒤에 만든다.** 로컬 이슈도 같다
 
    - **이슈 본문을 쓰는 경로는 `/wtflow:issue --rewrite <N>` 하나다**(`body-rewrite.md`).
      `gh`·`glab` 수정 명령을 직접 부르지 않는다
@@ -223,10 +214,10 @@ disable-model-invocation: true
 
 ## 결정·중단 트리거
 
-- 이슈 미존재 / 호스트 CLI 인증 실패 / 호스트 판별 실패 → 보고 후 중단. **adhoc 으로 조용히 넘어가지 않는다**(번호를 준 건
-  그 이슈를 쓰겠다는 뜻). 전환할지는 되묻는다
-- adhoc slug 가 기존 accumulator 와 충돌 → 중단하고 다른 이름 요청(같은 작업의 재개면 그 워크트리로 진입)
-- adhoc 작업 설명이 한 단어 수준이라 범위를 못 세움 → **워크트리 만들기 전에** 되묻는다(만든 뒤엔 이름이 굳는다)
+- 이슈 미존재 / 호스트 CLI 인증 실패 / 호스트 판별 실패 → 보고 후 중단. **새 이슈를 만들어 대신하지 않는다**(번호를 준 건
+  그 이슈를 쓰겠다는 뜻)
+- 작업 설명이 한 단어 수준이라 범위를 못 세움 → **이슈를 만들기 전에** 되묻는다
+- accumulator 가 `/+<slug>`(예전 이슈 없는 작업) → 이전 안내 후 중단(계약 2)
 - 동일 이름 **브랜치** 존재 → 중단 아님, 계약 4대로 재사용이 기본
 - 동일 이름 **워크트리** 존재 → `EnterWorktree({ path })` 로 기존 워크트리 진입
 - base fetch 실패 / 현재 디렉토리가 git 워킹트리 루트 아님 → 보고 후 중단
@@ -237,7 +228,7 @@ disable-model-invocation: true
 
 ## 짧은 변형
 
-- "이슈 없이 시작" / "이슈 만들지 말고 바로" → adhoc
+- "이슈 없이 시작" / "호스트에 안 올리고 바로" → `/wtflow:issue --local` 로 로컬 이슈부터
 - "베이스는 main 으로" → `-b origin/main` · "feat 로" → `-p feat`
 - "plan 빼고" → 계약 8 생략 (작업 정의만 출력)
 - "plan만 간단히" → 코드 분석 없이 작업 정의 + 마일스톤 계약으로만 (설계 개요·결정 질문도 없음 — 설계 개요는 코드 분석에서 나온다)
@@ -260,7 +251,7 @@ disable-model-invocation: true
      - 다시 뽑은 분해가 이슈 항목과 **같으면** 그대로 간다 — 그게 흔한 경우다
      - **다르면** 안으로 내서 고르게 하고, 고른 것이 이슈와 다르면 **이슈 본문을 갱신**한다.
        항목 N = Step N = mirror `-00N` 이라 순서가 어긋나면 체크박스가 엉뚱한 줄을 켠다
-   - **없으면 여기서 만든다**(adhoc 의 첫 plan 이 항상 여기다) — 확정한 범위 + 코드 분석 결과를
+   - **없으면 여기서 만든다** — 이슈 본문의 범위 + 코드 분석 결과를
      `### Step 분할 감각` 으로 쪼갠 것이 곧 Step 목록이다. **표를 낸 뒤 커밋 경계를 고르게 한다**
      (§9 커밋 경계 — 확인이 아니라 선택이고, `Na` 문항과 같은 호출에 담는다.
      분해안이 Step 경계로 보아 하나면 묻지 않는다 — `## 질문을 내기 전 검사` ①)

@@ -8,7 +8,7 @@
 #
 # 이름 꼴
 #   이슈 작업   <prefix>/#<N>-<slug>  →  #<N>-<짧은 이름>    (로컬 이슈 #L<N> 도 같은 꼴)
-#   이슈 없음   <prefix>/+<slug>      →  +<짧은 이름>
+#   예전 이슈 없는 작업 <prefix>/+<slug> →  +<짧은 이름>   (이전할 때까지만 — 새로 생기지 않는다)
 #   <짧은 이름> 은 /wtflow:plan 이 브랜치 메모 `branch.<accumulator>.wtflowTitle` 에 적어 둔 한글 이름.
 #   없으면(이 기능 전에 만든 브랜치 등) slug 를 그대로 쓴다.
 #   전용 칸을 쓰는 이유 — 표준 칸 `description` 은 format-patch·request-pull 도 읽어 이미 쓰는 사람과 겹친다.

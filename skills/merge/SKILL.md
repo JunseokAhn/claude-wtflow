@@ -54,7 +54,7 @@ description: >-
 
    | 현재 브랜치 | 처리 |
    |---|---|
-   | accumulator(`<prefix>/#<N>-<slug>` · `<prefix>/+<slug>`) | 그 자리에서 머지한다 — 아무것도 옮기지 않는다 |
+   | accumulator(`<prefix>/#<N>-<slug>`) | 그 자리에서 머지한다 — 아무것도 옮기지 않는다 |
    | mirror(`-<NNN>`) | accumulator 워크트리로 세션을 옮긴 뒤 머지한다 (아래 절차) |
    | 기본 브랜치 · detached | 보고하고 멈춘다 |
 
@@ -71,7 +71,7 @@ description: >-
       git worktree add '.claude/worktrees/<N>-<slug>' '<accumulator>'
       ```
       - **`-b` 를 쓰지 않는다** — 있는 브랜치를 붙이는 것이지 새로 만드는 게 아니다
-      - 경로는 accumulator 에서 prefix 와 `#` 를 뗀 것(`<N>-<slug>`, adhoc 은 `<slug>`) —
+      - 경로는 accumulator 에서 prefix 와 `#` 를 뗀 것(`<N>-<slug>`) —
         `worktree-discipline.md` 의 `## 브랜치 이름 규칙` 그대로라 `plan` 이 만든 자리와 같다
       - **accumulator 브랜치 자체가 없으면 여기서 멈춘다** — 붙일 base 가 없다
    4. **진입한다** — `EnterWorktree({ path })`. `cd` 로 대신하지 않는다
@@ -237,7 +237,7 @@ description: >-
    |---|---|
    | 계약 8 판정이 「tip 이 안 들어감」 | **켜지도 닫지도 않는다** — 합쳐지지 않은 작업이다 |
    | 「tip 이 들어감」 (종료 코드 0 이든 1 이든) | 아래 순서로 켠 뒤 닫는다. 정리가 일부 남은 것은 이슈와 무관하다 |
-   | accumulator 가 `/+<slug>` (이슈 없는 작업) | 닫을 이슈가 없다고 한 줄 알리고 끝낸다 — 머지·정리는 이미 그대로 됐다 |
+   | accumulator 가 `/+<slug>` (예전 이슈 없는 작업) | 닫을 이슈가 없다고 한 줄 알리고 끝낸다 — 머지·정리는 이미 그대로 됐다 |
 
    **순서 — 켜고, 다시 읽고, 닫는다:**
    1. **이슈 본문을 읽고 `작업 항목` 의 `- [ ]` 줄을 모은다**
