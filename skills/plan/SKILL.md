@@ -92,8 +92,7 @@ disable-model-invocation: true
    - **짧은 이름을 브랜치 메모에 적는다** — `git config "branch.<accumulator>.wtflowTitle" "<짧은 이름>"`.
      세션 이름 훅(`hooks/name-session.sh`)이 입력마다 이 칸을 읽는다. 없으면 훅은 slug 로 붙인다
      - 재사용한 브랜치에 이미 값이 있으면 **계약 3 에서 바꾸기로 했을 때만** 덮어쓴다
-     - 표준 칸 `description` 을 쓰지 않는다 — format-patch·request-pull 도 읽는 칸이라 이미 쓰는 사람과 겹친다
-     - 정리할 것이 따로 없다 — `git branch -m` 이면 따라가고 `-D`(`wtflow-clean`)면 같이 지워진다
+     - 브랜치 메모의 다른 칸과 공통 규칙은 `/Users/guru/github/claude-wtflow/references/branch-memo.md`
 
 5. **세션 진입** — `EnterWorktree({ path })` 로 현재 세션을 **인플레이스 이동**. `cd` 와 달리
    CWD·시스템프롬프트·메모리·plans 캐시까지 워크트리 기준으로 정리된다.
@@ -184,6 +183,11 @@ disable-model-invocation: true
    - 건너뛰는 자리(동작이 안 바뀌는 이슈 등)에 걸리면 묻지 않고 **건너뛴 사실을 한 줄로 적는다** —
      그런 이슈에는 `## 완료 조건` 섹션을 만들지 않는다
    - **재플랜에서는 이미 있는 조건을 다시 본다**(`plan-replan.md`) — 새로 고르지 않는다
+
+   **답을 받은 뒤 확정한 계획을 브랜치 메모에 적는다** — 이슈·마일스톤 링크, Step 수, Step 마다 고른 `Na` 개수.
+   힌트 줄이 네트워크 없이 이 값을 읽는다. 칸·값의 출처는 `/Users/guru/github/claude-wtflow/references/branch-memo.md`. 묻지 않는다
+   - **§9 커밋 경계를 건너뛰었어도 적는다** — Step 표가 확정된 자리가 여기다
+   - 실패해도 계획은 그대로다 — 이유 한 줄
 
 10. **다음 단계 안내 — plan 의 마지막 출력** — 계약 9 까지 끝나면 이 블록으로 끝낸다.
     `wtflow:issue` 가 끝에 `/wtflow:plan <N>` 을 안내하는 것과 같은 자리다 — 안내가 없으면
