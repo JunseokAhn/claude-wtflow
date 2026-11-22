@@ -1,7 +1,7 @@
 ---
 name: issue
-description: 이슈 생성·본문 재작성 + 착수 전 계약을 이슈 note 로 1회 기록 (브랜치·워크트리·Step 분해는 wtflow:plan 몫). GitHub·GitLab·Gitea 를 remote 주소로 가려 부르고, 호스트가 없거나 --local 이면 로컬 이슈 #L<N> 으로 만든다. "이슈 만들어줘/등록/GitHub에 올려줘/GitLab에 올려줘" 와 "이슈 본문 다시 써줘/갱신해줘/반영해줘" 의도에 자율 호출. 이슈 본문을 바꾸는 유일한 경로 — 이슈 수정 명령 직접 호출 금지. prefix 자동, 이슈 본문은 "무엇/왜" + 큰 틀 작업 항목만 담아 자족적으로 유지.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 gh *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-issue *), Bash(mkdir *), Bash(ls *), Read, Write, Glob, AskUserQuestion, Skill
+description: 이슈 생성·본문 재작성 + 착수 전 계약을 이슈 note 로 1회 기록 (브랜치·워크트리·Step 분해는 wtflow:plan 몫). GitHub·GitLab·Gitea 를 remote 주소로 가려 부르고, 호스트가 없거나 --local 이면 로컬 이슈 #L<N> 으로 만들고, --to-host 로 호스트 이슈로 옮긴다. "이슈 만들어줘/등록/GitHub에 올려줘/GitLab에 올려줘" 와 "이슈 본문 다시 써줘/갱신해줘/반영해줘" 의도에 자율 호출. 이슈 본문을 바꾸는 유일한 경로 — 이슈 수정 명령 직접 호출 금지. prefix 자동, 이슈 본문은 "무엇/왜" + 큰 틀 작업 항목만 담아 자족적으로 유지.
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 gh *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-issue *), Bash(mkdir *), Bash(ls *), Read, Write, Glob, Bash(*/scripts/wtflow-rename-work *), Bash(mv *), AskUserQuestion, Skill, EnterWorktree, ExitWorktree
 ---
 
 # /wtflow:issue — GitLab 이슈 생성·본문 재작성
@@ -26,6 +26,11 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 - 여러 이슈: `/wtflow:issue --rewrite <N>,<N>,… "<바꾸는 까닭>"` (아래 `### 여러 이슈를 한 번에`)
 - `--no-milestone`: 반영 뒤 마일스톤 쪽으로 잇지 않는다(`### 마일스톤 쪽으로 잇는다`). **`wtflow:milestone` 이 재작성을 부를 때, 계약 변경 알림을 받은 세션이 그 변경만 자기 이슈에 옮길 때 붙이는 인자다**(`contract-change-notice.md` 의 `## 받는 쪽`) —
   사용자가 붙이면 이슈만 고치고 note·착수 표·다른 이슈는 옛 내용으로 남는다
+
+**호스트로 전환** (아래 `## 호스트로 전환`)
+
+- 자연어: "로컬 이슈 L3 GitHub 에 올려줘", "L3 호스트 이슈로 바꿔줘", "로컬 이슈 공유해야 해" 등
+- 슬래시: `/wtflow:issue --to-host L<N> [-R <group>/<repo>]`
 
 ⚠️ **이슈 본문을 바꾸는 경로는 재작성 모드 하나다** — 규율은 `body-rewrite.md` 가 갖는다.
 
@@ -266,6 +271,34 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
    - **머지됐으면 `새 이슈 (추천)`** — 기본 브랜치에 이미 들어간 코드를 고치는 일은 새 작업이다. 다시 열면
      닫힌 이슈의 브랜치가 지워졌거나 기본 브랜치보다 낡아 있다. 머지 안 됐으면 `다시 열기 (추천)`
    - 이슈 하나가 질문 하나다. 4개를 넘으면 같은 자리에서 창을 연달아 띄운다
+
+## 호스트로 전환 (`--to-host L<N>`)
+
+로컬 이슈는 그 PC 에만 있다. 팀이 봐야 하게 되면 **같은 본문으로 호스트 이슈를 만들고, 작업 이름을 새 번호로
+바꾼 뒤, 로컬 이슈를 닫는다** — 작업물·커밋·체크박스는 그대로 이어진다.
+
+1. **로컬 이슈를 읽는다** — `wtflow-local-issue view L<N> --title` · `--body` · `--state`. 닫힌 이슈면 멈춘다 — 끝난 작업이다
+2. **호스트를 정한다** — `host-adapter.md` 의 `## 판별은 번호 → remote 주소 순서로` 에서 **번호 말고 remote 로만** 판별한다.
+   remote 가 없거나 판별에 실패하면 멈춘다 — 올릴 곳이 없다
+3. **확인 한 번** — `AskUserQuestion`. 질문에 셋을 적는다: 올릴 저장소 · 제목 · 바뀔 이름(`<옛 accumulator>` → `<새 accumulator>` 는 번호를 모르니 `#<새 번호>` 로).
+   보기 `올린다 (추천)` · `중단`. 본문은 로컬 이슈 그대로라 미리보기를 다시 내지 않는다
+4. **호스트 이슈를 만든다** — `이슈 생성` 행, 제목·본문은 로컬 이슈 그대로(본문은 파일로). 체크박스 상태도 그대로 옮긴다
+   - 라벨은 호스트 `라벨 목록` 에 있는 것만 붙인다 — 없는 라벨을 만들지 않는다
+   - 계약 7 처럼 번호 `<M>` 과 URL 을 받는다
+5. **작업 이름을 바꾼다** — 로컬 이슈의 accumulator(`<prefix>/#L<N>-<slug>`)가 있으면 `wtflow-rename-work '<prefix>/#L<N>-<slug>' '<prefix>/#<M>-<slug>'`.
+   accumulator·mirror·스쿼시와 워크트리 경로(`L<N>-<slug>` → `<M>-<slug>`)를 함께 바꾼다
+   - **종료 3 이면 이 세션이 그 워크트리 안이다** — `ExitWorktree({ action: "keep" })` 로 나와 스크립트가 찍은
+     `git worktree move` 를 메인 체크아웃에서 돌리고, `EnterWorktree({ path: <새 경로> })` 로 다시 들어간다
+   - accumulator 가 없으면(plan 전) 이 단계를 건너뛴다
+6. **이슈 note 를 옮긴다** — `~/.claude/notes/<group>/<repo>/issue-L<N>.md` 가 있으면 `issue-<M>.md` 로 이름만 바꾼다.
+   내용은 고치지 않는다(계약 8 — note 는 한 번 쓰는 스냅샷이다)
+7. **로컬 이슈를 닫는다** — `wtflow-local-issue close L<N>`. 번호는 `closed/` 에 남아 다시 쓰이지 않는다
+8. **출력** — `✓ 이슈 전환: #L<N> → #<M> <제목>` + URL, 바꾼 이름 줄(스크립트 출력), 다음 단계 한 줄
+   - 작업 중이었으면 `/wtflow:plan <M>` — 담당자 지정·시작일·마일스톤 착수 표는 그때 plan 이 맞춘다(그 스킬 계약 7)
+
+- **실패하면 멈춘 자리부터 알린다** — 4 가 실패하면 아무것도 안 바뀌었다. 5 가 실패하면 호스트 이슈는 이미 있으므로
+  번호 `<M>` 과 남은 명령(`wtflow-rename-work …`·`close L<N>`)을 그대로 적는다. 호스트 이슈를 지우지 않는다
+- **origin 에 올린 mirror 가 있으면 옛 이름이 원격에 남는다** — 지우지 않고 그 사실만 한 줄로 알린다
 
 ## 결정·중단 트리거
 

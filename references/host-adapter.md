@@ -114,7 +114,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 | 번호 | `#L<N>` — 다음 번호는 `.claude/issues/`·`closed/` 를 함께 본 최댓값 + 1 |
 | 파일 꼴 | 머리(`issue`·`title`·`labels`·`created`) + 이슈 템플릿과 같은 본문 |
 | 커밋 제외 | 처음 쓸 때 `.git/info/exclude` 에 `.claude/issues/` 를 더한다 — 저장소 `.gitignore` 는 그대로 |
-| 보이는 범위 | **그 PC 에만 있다** — 팀원이 못 본다. 공유가 필요하면 호스트 이슈로 옮긴다 |
+| 보이는 범위 | **그 PC 에만 있다** — 팀원이 못 본다. 공유가 필요하면 `/wtflow:issue --to-host L<N>` 으로 호스트 이슈로 옮긴다 — 작업 이름·경로도 새 번호로 바뀐다 |
 
 - **파일을 Read·Edit·Write 로 직접 다루지 않는다** — 번호 매기기·`closed/` 이동·exclude 가 매번 같아야 하고,
   본문 쓰기는 본문 차단 훅이 지켜야 한다. 훅은 Bash 명령만 본다(`hooks/hooks.json` 의 `PreToolUse` matcher)
