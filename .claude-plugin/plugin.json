@@ -13,5 +13,6 @@
     "commit",
     "workflow",
     "워크트리"
-  ]
+  ],
+  "types": "./types/index.d.ts"
 }
