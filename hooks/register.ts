@@ -1,6 +1,7 @@
 // 힌트 줄 mod — 프롬프트 아래 힌트 줄(권한 모드·`? for shortcuts` 줄) 끝에 작업 진행을 붙인다(#86).
 //
-//   %2 › #86 › Step 1/3 › Task 3/4 …      (앞의 ` · ` 는 엔진이 tail 앞에 붙인다)
+//   %2 › #86 › Step 1/3 › Task 3/4 … → /wtflow:auto --no-quiz   (앞의 ` · ` 는 엔진이 tail 앞에 붙인다)
+//   `→` 뒤는 칠 다음 명령 — Tab 제안과 같은 판정(#94·#98). 작업 브랜치 밖에서는 `#? → /wtflow:issue` 꼴
 //
 // 값은 네트워크 없이 로컬 git 과 진행 메모(references/progress-memo.md)로만 계산한다.
 // 힌트 줄은 프롬프트를 그릴 때마다 다시 그려져서, 계산은 세션 시작·턴 끝·Bash 호출 뒤에만 하고
@@ -185,6 +186,8 @@ async function compute($: EngineInterface): Promise<Progress | null> {
     milestone: memo.get('milestone') || undefined,
     issue: `#${matched[1]}`,
     rest,
+    // Tab 제안과 같은 판정을 그대로 불러 힌트 줄과 제안이 어긋나지 않게 한다(#98) — auto --no-quiz · mr
+    next: (await nextCommand($)) ?? undefined,
   }
 }
 
