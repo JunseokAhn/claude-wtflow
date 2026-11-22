@@ -1,6 +1,6 @@
 // 힌트 줄 mod — 프롬프트 아래 힌트 줄(권한 모드·`? for shortcuts` 줄) 끝에 작업 진행을 붙인다(#86).
 //
-//   %2 · #86 · Step 1/3 · commit 3/4 진행 중
+//   %2 #86 Step 1/3 commit 3/4 진행 중      (앞의 ` · ` 는 엔진이 tail 앞에 붙인다)
 //
 // 값은 네트워크 없이 로컬 git 과 진행 메모(references/progress-memo.md)로만 계산한다.
 // 힌트 줄은 프롬프트를 그릴 때마다 다시 그려져서, 계산은 세션 시작·턴 끝·Bash 호출 뒤에만 하고
@@ -133,7 +133,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
     const planned = plannedOf(memo.get('tasks'), current.step)
     const commits = planned > 0 ? `${count}/${planned}` : `${count}`
     const done = (memo.get('done') ?? '').split(/\s+/).includes(String(current.step))
-    rest = `Step ${current.step}${total} · commit ${commits} ${done ? '완료' : '진행 중'}`
+    rest = `Step ${current.step}${total} commit ${commits} ${done ? '완료' : '진행 중'}`
   }
 
   return {
@@ -154,7 +154,7 @@ async function refresh($: EngineInterface): Promise<void> {
 
 /** 힌트 줄 끝에 붙일 글자 */
 function plain(p: Progress): string {
-  return [p.milestone, p.issue, p.rest].filter(Boolean).join(' · ')
+  return [p.milestone, p.issue, p.rest].filter(Boolean).join(' ')
 }
 
 export const register: Register = on => {
@@ -184,6 +184,6 @@ export const register: Register = on => {
     const p = await read($, progress)
     if (p === null) return next(e)
 
-    return next({ ...e, props: { ...e.props, tail: ` · ${plain(p)}` } })
+    return next({ ...e, props: { ...e.props, tail: plain(p) } })
   }).catch(($, e, next) => next(e))
 }
