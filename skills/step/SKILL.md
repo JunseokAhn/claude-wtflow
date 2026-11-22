@@ -1,7 +1,7 @@
 ---
 name: step
 description: 작업 항목 하나(Step N)를 구현→검증→로컬 커밋하고 멈춘다 + accumulator-Step 분기·체크박스 동기화. 인자 <N>/--manual/--push/--no-test/--no-quiz. "N번 작업 진행/이 항목 마무리해서 커밋" 요청과, 대화 중 한 작업 항목을 다 짰을 때 "커밋할까요?" 묻지 말고 모델이 자율 호출(마지막 작업 항목을 닫으면 브리핑·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto 가 이 스킬을 반복 호출한다.
-allowed-tools: Bash(git *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
 disable-model-invocation: false
 ---
 
@@ -26,7 +26,7 @@ disable-model-invocation: false
   - 작업 항목을 닫아도 묻지 않고, 그 항목의 코드 퀴즈 소재·동작 변화를 요약에 한 줄로 남긴다(계약 9) — 순회가 끝난 뒤 그 스킬이 모아 묻는다
 - `--push`: 분기 브랜치를 origin 에도 push (기본은 로컬만)
 
-> **체크박스가 있느냐를 accumulator 이름이 정한다.** `/#` 뒤 정수 → 이슈 #N 본문에 체크리스트가
+> **체크박스가 있느냐를 accumulator 이름이 정한다.** `/#` 뒤 이슈 번호(`42`·`L3`) → 이슈 #N 본문에 체크리스트가
 > 있다. `/+` 뒤 문자열 → **체크리스트가 없다** — 완료는 mirror 분기 `<accumulator>-<NNN>` 의 존재로만
 > 드러난다. 커밋·분기·테스트 규율은 두 경우가 완전히 같고, 체크박스 동기화(계약 6)만 다르다.
 
@@ -248,12 +248,16 @@ Step 을 번호 순서와 다르게 닫을 수 있다(`## mirror 불변식`).
 
 0. **모드 판정** — accumulator 이름이 `/+<slug>` 면 **여기서 끝**(체크할 문서 없음, 경고도 없음).
    `/#<N>` 일 때만 1로 간다
-1. **이슈번호 추출** — accumulator 의 `/#` 뒤 정수 = N (repo 는 git remote 자동). 불가면 경고·skip
+1. **이슈번호 추출** — accumulator 의 `/#` 뒤 이슈 번호(`42`·`L3`) = N (repo 는 git remote 자동). 불가면 경고·skip
 2. **이슈 본문 로드·쓰기**
 
    | 로드 | 쓰기 |
    |---|---|
    | 이슈 본문 조회 | 이슈 본문 쓰기 앞에 환경변수 `WTFLOW_CHECKBOX_SYNC=1` |
+
+   **로컬 이슈(`L<N>`)는 2~4 를 한 명령으로 한다** — `wtflow-local-issue check L<N> <Step>`. 섹션 찾기·
+   위에서 Step번째 줄·그 줄만 켜기를 스크립트가 하고, 항목 수가 모자라면 실패로 끝난다(`host-adapter.md` 의 `## 로컬 이슈`).
+   완료 조건은 `--section "완료 조건"` 을 붙인다. 본문을 쓰지 않으므로 환경변수도 붙이지 않는다
 
    **명령과 본문 필드 이름은 `host-adapter.md` 의 `## 이슈 명령 대응` 에서 꺼낸다** — 여기 박지
    않는다. 본문 필드가 GitHub 은 `body`, GitLab 은 `description` 이라 이름째로 다르다.

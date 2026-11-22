@@ -1,7 +1,7 @@
 ---
 name: issue
-description: 이슈 생성·본문 재작성 + 착수 전 계약을 이슈 note 로 1회 기록 (브랜치·워크트리·Step 분해는 wtflow:plan 몫). GitHub·GitLab·Gitea 를 remote 주소로 가려 부른다. "이슈 만들어줘/등록/GitHub에 올려줘/GitLab에 올려줘" 와 "이슈 본문 다시 써줘/갱신해줘/반영해줘" 의도에 자율 호출. 이슈 본문을 바꾸는 유일한 경로 — 이슈 수정 명령 직접 호출 금지. prefix 자동, 이슈 본문은 "무엇/왜" + 큰 틀 작업 항목만 담아 자족적으로 유지.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 gh *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 tea *), Bash(git *), Bash(mkdir *), Bash(ls *), Read, Write, Glob, AskUserQuestion, Skill
+description: 이슈 생성·본문 재작성 + 착수 전 계약을 이슈 note 로 1회 기록 (브랜치·워크트리·Step 분해는 wtflow:plan 몫). GitHub·GitLab·Gitea 를 remote 주소로 가려 부르고, 호스트가 없거나 --local 이면 로컬 이슈 #L<N> 으로 만든다. "이슈 만들어줘/등록/GitHub에 올려줘/GitLab에 올려줘" 와 "이슈 본문 다시 써줘/갱신해줘/반영해줘" 의도에 자율 호출. 이슈 본문을 바꾸는 유일한 경로 — 이슈 수정 명령 직접 호출 금지. prefix 자동, 이슈 본문은 "무엇/왜" + 큰 틀 작업 항목만 담아 자족적으로 유지.
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 gh *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-issue *), Bash(mkdir *), Bash(ls *), Read, Write, Glob, AskUserQuestion, Skill
 ---
 
 # /wtflow:issue — GitLab 이슈 생성·본문 재작성
@@ -15,7 +15,9 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 **생성**
 
 - 자연어: "이슈 만들어줘: <설명>", "이슈 등록", "GitLab에 올려줘", "이슈로 등록" 등
-- 슬래시: `/wtflow:issue <설명> [-R <group>/<repo>]`
+- 슬래시: `/wtflow:issue <설명> [-R <group>/<repo>] [--local]`
+- `--local`: 호스트가 있어도 **로컬 이슈 `#L<N>`** 로 만든다(`host-adapter.md` 의 `## 로컬 이슈`). 그 PC 에만 있는 이슈다
+  - 「로컬로」·「로컬 이슈로」·「호스트에 올리지 말고」 도 같다
 
 **재작성** (아래 `## 재작성 모드`)
 
@@ -67,13 +69,26 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
    - **본문 미리보기가 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-predict-quiz.md` 의
      §1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 미리보기
 
-6. **생성** — 먼저 `host-adapter.md` 의 `## 판별은 remote 주소 하나로` 로 호스트를 정하고,
-   `## 이슈 명령 대응` 의 `이슈 생성` 행을 쓴다. `-R` 미지정 시 **현재 디렉토리 git remote 의
-   레포 기준**으로 생성한다 (자동, 묻지 않음 — 세 CLI 의 공통 기본 동작). 사용자가 `-R`/"repo는 X"
-   로 명시했을 때만 다른 레포 사용.
-   - **본문은 파일로 넘긴다**(`gh` 는 `-F`, `glab` 은 `-d "$(cat …)"`) — 줄바꿈·백틱·따옴표가
+6. **생성** — 먼저 어디에 만들지 정하고, `host-adapter.md` 의 `## 이슈 명령 대응` 의 `이슈 생성` 행을 쓴다.
+
+   | 상황 | 어디에 |
+   |---|---|
+   | `--local` | **로컬 이슈** — 묻지 않는다 |
+   | remote 가 호스트로 판별됨 | **그 호스트** — 묻지 않는다. `-R` 미지정 시 현재 디렉토리 git remote 의 레포 기준 |
+   | remote 없음 · 판별 실패 | **묻는다** — 계약 5 의 확인과 같은 `AskUserQuestion` 에 담는다. 보기는 아래 |
+
+   - 묻는 보기 — remote 없음 : `로컬 이슈로 만든다 (추천)` · `중단` / 판별 실패 : `GitHub`·`GitLab`·`Gitea` 중 단서에 맞는 것 + `로컬 이슈로 만든다`
+     - 판별 실패면 로컬을 추천하지 않는다 — remote 가 있으니 팀이 보는 호스트일 가능성이 크다
+   - 사용자가 `-R`/"repo는 X" 로 명시했을 때만 다른 레포 사용 — `--local` 과 함께 오면 되묻는다
+   - **본문은 파일로 넘긴다**(`gh` 는 `-F`, `glab` 은 `-d "$(cat …)"`, 로컬은 `-F`) — 줄바꿈·백틱·따옴표가
      인자에서 깨진다
    - 재작성이면 생성이 아니다 — `## 재작성 모드` 를 따른다
+
+   **로컬 이슈에서 다른 것** — 나머지 계약은 같다:
+   - 계약 7 의 번호는 스크립트가 찍는 `L<N>`, URL 대신 파일 경로(`view L<N> --path`)
+   - 계약 8 note 는 `~/.claude/notes/<group>/<repo>/issue-L<N>.md` — `<group>/<repo>` 를 못 구하면(remote 없음) 건너뛴다.
+     상세를 적을 자리가 따로 필요 없다 — 로컬 이슈 본문도 이 PC 에만 있다
+   - 라벨은 저장소 라벨 목록이 없어 계약 2 의 규칙대로 이름만 적는다
 
 7. **이슈 생성 결과 수집**: 이슈 번호 + URL
 
@@ -101,6 +116,10 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
     → wtflow:plan 이 이 세션을 워크트리로 자동 진입시킨 뒤(EnterWorktree)
       plan 을 출력한다. (수동 `claude --worktree` 불필요)
     ```
+
+    - 로컬 이슈면 `#<N>` 자리가 `#L<N>`, URL 자리가 파일 경로다
+    - **`wtflow:plan` 이 부른 생성이면 `다음 단계` 블록을 빼고 `✓` 줄만 낸다** — plan 이 그 번호로 곧바로 이어간다
+      (`wtflow:plan` 의 `## 호출` — 인자가 문장일 때)
 
 ⚠️ **브랜치 이름을 여기서 정하지 않는다.** accumulator 이름(`<prefix>/#<N>-<slug>`)의 유도와
 생성은 전부 `/wtflow:plan` 몫이다 — 이 스킬이 이름을 정해도 넘길 채널이 없어(세션이 끊기면
@@ -251,7 +270,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 ## 결정·중단 트리거
 
 - 호스트 CLI 인증 실패 → 보고 후 중단. **다른 호스트의 CLI 로 재시도하지 않는다**
-- 호스트 판별 실패(remote 주소에 단서 없음) → 묻고 대기 (`host-adapter.md`)
+- 호스트 판별 실패(remote 주소에 단서 없음) · remote 없음 → 묻고 대기 — 보기에 로컬 이슈 포함 (계약 6)
 - 현재 디렉토리가 git 워킹트리 아님 + `-R` 미지정 → repo 명시 요청
 - prefix 추정 불가 + 사용자 미응답 → 묻기
 - 사용자가 확인 단계에서 거부 → 중단

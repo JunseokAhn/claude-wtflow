@@ -1,7 +1,7 @@
 ---
 name: plan
 description: 워크트리·분기 셋업 + 계획 note 로드(읽기 전용) + Step 작업계획 출력. 이슈번호로도, 이슈 없이 작업 설명만으로도(adhoc) 시작 가능 — 이슈 모드만 호스트 CLI(gh·glab·tea) 필요. 인자 -b/-p/-r. "이슈 N 작업 시작/plan", "이슈 없이 이거 작업 시작" 요청에. 사용자만 호출.
-allowed-tools: Bash(git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
 disable-model-invocation: true
 ---
 
@@ -39,9 +39,9 @@ disable-model-invocation: true
 
 | 인자 | 뜻 |
 |---|---|
-| `<이슈번호>` (정수) | 이슈 작업. 워크트리 안이면 생략 가능(accumulator·경로에서 N 추론). 워크트리 안에서 **다른 번호**를 명시하면 그 이슈용 워크트리를 새로 판다(계약 2) |
-| `"<작업 설명>"` | adhoc — 이슈를 찾지도, 만들지도 않는다 (`plan-adhoc.md`) |
-| 없음 | 워크트리 안이면 현재 accumulator 에서 자동 추론. 워크트리 **밖**이면 무슨 작업인지 한 줄 되묻고 그 답으로 adhoc 진입 |
+| `<이슈번호>` | 이슈 작업 — 호스트 이슈는 정수(`42`), 로컬 이슈는 `L<N>`(`L3`). 워크트리 안이면 생략 가능(accumulator·경로에서 N 추론). 워크트리 안에서 **다른 번호**를 명시하면 그 이슈용 워크트리를 새로 판다(계약 2) |
+| `"<작업 설명>"` | **이슈부터 만든다** — `Skill(wtflow:issue)` 에 그 문장을 넘기고, 만든 번호(`42`·`L3`)로 이어서 이 계약을 돈다(계약 1) |
+| 없음 | 워크트리 안이면 현재 accumulator 에서 자동 추론. 워크트리 **밖**이면 무슨 작업인지 한 줄 되묻고 그 답을 `"<작업 설명>"` 으로 받는다 |
 | `-b <base>` | 분기 베이스. 미지정 시 `origin/develop`(없으면 `origin/main`) |
 | `-p <prefix>` | 브랜치 prefix (accumulator·mirror 공통). 미지정 시 이슈 제목의 conventional prefix(`fix:`→`fix` / `feat:`→`feat` …). 제목에 prefix 가 없으면 작업 성격 추론 — adhoc 도 같다 |
 | `-r <repo>` | 대상 저장소 (예 `<org>/<repo>`). 미지정 시 git remote 에서 추론 |
@@ -49,8 +49,12 @@ disable-model-invocation: true
 ## 계약 (보장되어야 하는 것)
 
 1. **대상 확정** — 인자 형태로 이슈/adhoc 을 구분하고(위 표), 작업 문서를 확보한다.
-   - 이슈 작업 → 이슈 조회로 제목·라벨·본문(명령은 `host-adapter.md` 의 `## 이슈 명령 대응`).
+   - 이슈 작업 → 이슈 조회로 제목·라벨·본문(명령은 `host-adapter.md` 의 `## 이슈 명령 대응` — 번호가 `L<N>` 이면 로컬 열).
      **실패 시 중단·보고** — 다른 호스트의 CLI 로 재시도하지 않는다
+   - **인자가 문장이면 이슈를 먼저 만든다** — `Skill(wtflow:issue)` 로 `/wtflow:issue "<작업 설명>"` 을 부른다.
+     어디에 만들지(호스트·로컬)와 본문 확인은 그 스킬이 묻는다. 돌아온 번호로 위 「이슈 작업」 을 돈다
+     - 그 스킬이 `다음 단계` 블록을 빼고 끝낸다 — 이 스킬이 그 번호로 곧바로 잇는다(그 스킬 계약 9)
+     - 이슈 생성을 거절하면 멈춘다 — 이슈 없이 워크트리를 만들지 않는다
    - adhoc → 이슈 CLI 를 부르지 않는다. `plan-adhoc.md` 의 질문으로 목표·범위를 확정하고,
      그게 이슈 본문 자리를 대신한다. 워크트리 안이면 mirror 분기로 기존 Step 진행을 읽는다
    - 인자 없음 + 워크트리 안 → accumulator 에서 추론(`worktree-discipline.md` 의 accumulator 탐지)
@@ -135,6 +139,7 @@ disable-model-invocation: true
      - 둘이 어긋나면 note 를 따르고 어긋났다고 한 줄 알린다 — note 가 원본이다. 이슈 본문은 고치지 않는다
      - **선행 이슈가 아직 열려 있으면 그 사실을 적는다**(`#12 열림`) — 이슈 조회 한 번씩. 시작을 막지는 않는다
      - 둘 다 없으면(마일스톤 없음·행 없음) 이 줄을 내지 않는다
+   - **로컬 이슈(`L<N>`)면 아래 담당자·시작일·착수 표는 호출도 알림 줄도 없다** — 칸이 없다(`host-adapter.md` 의 `## 로컬 이슈`)
    - **이슈 작업이면 담당자가 비었을 때 자기를 담당자로 넣는다** — 마일스톤 배정과 상관없다. 묻지 않는다.
      누가 그 이슈를 잡았는지가 호스트에 남는다 — 팀원은 이 PC 의 워크트리를 못 본다
      - 계약 1 의 이슈 조회에 담당자를 함께 받아 판정한다 — 조회를 하나 더 하지 않는다

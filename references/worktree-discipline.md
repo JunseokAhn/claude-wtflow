@@ -96,6 +96,13 @@ mirror 분기(`<accumulator>-<NNN>`)로만 판정한다** — 뒤 3자리가 Ste
 `#<N>` 자리에 `+` 하나가 들어간 것뿐이고 나머지 규칙은 전부 같다. `~`·`^` 는 git refname
 금지문자라 마커로 못 쓴다.
 
+**이슈 번호 `<N>` 은 둘 중 하나다** — 호스트 이슈는 정수(`42`), 로컬 이슈는 `L<정수>`(`L3`).
+브랜치 `feat/#L3-dark-mode`, mirror `feat/#L3-dark-mode-001`, 워크트리 경로 `.claude/worktrees/L3-dark-mode`.
+
+- **이슈를 어디서 읽고 쓰는지는 번호가 정한다** — `L` 이면 로컬 이슈, 정수면 호스트(`host-adapter.md` 의 `## 판별은 번호 → remote 주소 순서로`)
+- **`42` 와 `L42` 는 다른 이슈다** — 번호를 찾는 패턴은 `/#<N>-` 를 통째로 맞춘다(`/#42-` 는 `/#L42-` 에 안 걸린다)
+- 번호를 인자로 받는 명령은 `L<N>` 도 받는다 — `/wtflow:plan L3` · `wtflow-clean L3`. 앞의 `#` 는 붙여도 된다
+
 **접기 전 커밋을 위한 별도 ref 는 두지 않는다.** 스쿼시는 accumulator 를 안 건드리므로
 접기 전 커밋은 accumulator tip 에서, Step 별로는 mirror `-<NNN>` 에서 그대로 도달 가능하다.
 

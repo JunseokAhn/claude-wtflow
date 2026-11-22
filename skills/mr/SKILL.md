@@ -1,7 +1,7 @@
 ---
 name: mr
 description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다 + 이미 열린 MR 의 본문을 재작성한다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 브리핑 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
-allowed-tools: Bash(glab *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
+allowed-tools: Bash(glab *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
 disable-model-invocation: true
 ---
 
@@ -112,6 +112,8 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 7. **이슈가 있으면 `-i <이슈번호>` 를 함께 넘긴다** — MR 과 이슈가 엮이고, `-t` 가 없으면 제목을
    이슈에서 가져온다. `-t` 가 주어지면 그것이 우선한다
    - 라벨을 이슈에서 가져오려면 `--copy-issue-labels` 를 붙인다(`-i` 와 함께만 동작)
+   - **로컬 이슈(`L<N>`)면 `-i` 를 넘기지 않는다** — 호스트에 없는 번호라 엉뚱한 이슈(`#<N>`)에 엮인다.
+     제목은 `wtflow-local-issue view L<N> --title` 로 가져오고, 날짜 칸은 없다(`host-adapter.md` 의 `## 로컬 이슈`)
    - **MR 이 만들어지면 그 이슈에 종료일을 남긴다** — MR URL 을 받은 뒤, 계약 12 의 정리 전에.
      규칙과 명령은 `host-adapter.md` 의 `## 이슈 날짜 칸`
      - 마감일 칸에 오늘 날짜 — `이슈 마감일 쓰기` 행. 나중에 MR 이 머지돼 호스트가 이슈를 닫아도 다시 쓰지 않는다
