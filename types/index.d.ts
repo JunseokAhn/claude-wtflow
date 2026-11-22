@@ -13,6 +13,10 @@ export type Progress = {
 
 declare module 'claude-code' {
   interface PluginState {
-    wtflow: { progress: Progress | null }
+    wtflow: {
+      progress: Progress | null
+      /** 직전 답변이 만든 이슈 번호 `94` · `L3` — 아직 작업 브랜치가 없을 때 `/wtflow:plan <N>` 제안에 쓴다(#94) */
+      pendingIssue: string | null
+    }
   }
 }

@@ -1,7 +1,7 @@
 ---
 name: plan
 description: 워크트리·분기 셋업 + 계획 note 로드(읽기 전용) + Step 작업계획 출력. 이슈번호(호스트 42 · 로컬 L3)로 시작하고, 작업 설명만 주면 wtflow:issue 로 이슈부터 만든 뒤 잇는다. 인자 -b/-p/-r. "이슈 N 작업 시작/plan", "이거 작업 시작" 요청에. 사용자만 호출.
-allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
+allowed-tools: Bash(git *), Bash(rsync *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
 disable-model-invocation: true
 ---
 
@@ -82,6 +82,9 @@ disable-model-invocation: true
    - **세션 이름도 같은 확인에 담는다** — `#<N>-<짧은 이름>`(로컬 이슈는 `#L<N>-<짧은 이름>`). 짧은 이름은
      이슈 제목의 핵심을 **응답 언어의 명사구**로 줄인 것 — 공백 포함 20자 이내,
      prefix·이슈 번호는 뺀다(예 `#63-세션 이름 자동 지정`). 질문을 따로 내지 않는다 — 멈춤이 둘이 된다
+   - **이슈 없이 해 둔 변경이 있으면 같은 확인에 담는다** — 옮길 것(커밋 안 한 파일 수 · 임의 브랜치의 커밋 수)과
+     옮긴 뒤 원본을 어떻게 할지를 한 호출의 두 번째 문항으로 묻는다. 보기 : `원본 되돌리기 (추천)` · `원본 그대로 두기`.
+     옮기는 법은 계약 4 의 `이슈 없이 해 둔 변경을 옮긴다`
 
 4. **브랜치 + 워크트리 생성**
    - `git fetch origin <base>` 후 `git worktree add <경로> -b "<accumulator>" origin/<base>`
@@ -94,6 +97,23 @@ disable-model-invocation: true
      - 재사용한 브랜치에 이미 값이 있으면 **계약 3 에서 바꾸기로 했을 때만** 덮어쓴다
      - 표준 칸 `description` 을 쓰지 않는다 — format-patch·request-pull 도 읽는 칸이라 이미 쓰는 사람과 겹친다
      - 정리할 것이 따로 없다 — `git branch -m` 이면 따라가고 `-D`(`wtflow-clean`)면 같이 지워진다
+   - **이슈 없이 해 둔 변경을 옮긴다** — 이슈는 이미 있고(계약 1 이 먼저 만든다) 작업 브랜치를 새로 만드는 자리인데,
+     plan 을 부른 곳에 이슈를 만들기 전에 해 둔 변경이 있으면 새 작업 브랜치로 가져간다. 판정은 힌트 줄 mod 가 Tab 제안을 바꿀 때와 같다(`hooks/register.ts` 의 `issueLessChange` —
+     작업 브랜치가 아닌 곳의 추적 파일 변경, 기본·작업 브랜치가 아닌 브랜치가 기본 브랜치보다 앞선 커밋).
+     Tab 제안만 따라 이슈 없이 고치다 `/wtflow:issue` → `/wtflow:plan` 으로 넘어온 경우가 이 자리다
+     - **임의 브랜치의 커밋** — base 대신 그 브랜치 끝 커밋에서 작업 브랜치를 만든다:
+       `git worktree add <경로> -b "<accumulator>" <그 브랜치>`. 원래 브랜치는 지우지 않는다 — 정리는 `/wtflow:clean` 몫
+     - **커밋 안 한 변경** — 워크트리를 만든 뒤 패치로 옮긴다. **공유 stash 는 쓰지 않는다** — 모든 워크트리가 함께 써서
+       다른 세션의 항목과 섞인다
+       ```
+       git diff HEAD --binary > <scratch>/carry.patch                       # 추적 파일 — 스테이지 여부와 상관없이
+       git -C <경로> apply --index <scratch>/carry.patch
+       git ls-files --others --exclude-standard -z | rsync -a --from0 --files-from=- ./ <경로>/   # 새 파일
+       ```
+     - **원본은 계약 3 의 답대로 한다** — `원본 되돌리기` 면 **옮긴 파일만** 되돌린다: 추적 파일은
+       `git restore --staged --worktree -- <파일…>`, 새 파일은 지운다. 다른 파일은 건드리지 않는다
+     - **패치 적용이 실패하면 멈추고 보고한다** — 워크트리는 남기고 원본은 건드리지 않는다. 어느 파일이 안 들어갔는지 적는다
+     - **워크트리 안에서 부른 plan 은 하지 않는다** — 다른 작업 요청이어도 지금 워크트리의 변경은 그 작업 몫이다
 
 5. **세션 진입** — `EnterWorktree({ path })` 로 현재 세션을 **인플레이스 이동**. `cd` 와 달리
    CWD·시스템프롬프트·메모리·plans 캐시까지 워크트리 기준으로 정리된다.

@@ -19,6 +19,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Progress } from '../types'
 
 const progress = atom({ plugin: 'wtflow', key: 'progress' } as const, null)
+const pendingIssue = atom({ plugin: 'wtflow', key: 'pendingIssue' } as const, null)
 
 /** Step 커밋 수를 셀 때 기준점 후보 — 앞쪽부터가 아니라 셋 중 가장 가까운 것을 쓴다 */
 const BASES = ['origin/develop', 'develop', 'origin/main', 'main']
@@ -172,6 +173,76 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   }
 }
 
+/** 기본 브랜치 이름 — 이 브랜치가 origin 보다 앞선 것은 `merge --local` 결과와 구별할 수 없어 세지 않는다 */
+const DEFAULTS = new Set(['develop', 'main', 'master'])
+
+/**
+ * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>-` · `/#L<N>-`, 예전 `/+<slug>`)가 아닌 곳에서
+ *   ① 추적 파일에 커밋 안 한 변경이 있거나
+ *   ② 기본 브랜치도 작업 브랜치도 아닌 브랜치가 기본 브랜치보다 앞선 커밋을 가졌으면 참.
+ * git 저장소가 아니거나 HEAD 가 브랜치에 없으면(detached) 거짓 — 판정 못 하면 제안을 건드리지 않는다.
+ */
+async function issueLessChange($: EngineInterface): Promise<boolean> {
+  const head = await git($, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  if (head === null) return false
+
+  const accumulator = head.replace(/-(\d{3}|squash)$/, '')
+  if (/^[^/]+\/(#L?\d+-|\+)./.test(accumulator)) return false
+
+  const dirty = await git($, ['status', '--porcelain', '--untracked-files=no'])
+  if (dirty !== null && dirty !== '') return true
+
+  if (DEFAULTS.has(head)) return false
+  for (const base of BASES) {
+    const ahead = await git($, ['rev-list', '--count', `${base}..HEAD`])
+    if (ahead !== null) return Number(ahead) > 0
+  }
+
+  return false
+}
+
+/** 작업 브랜치면 이슈 번호(`94` · `L3`), 아니면 null — mirror·스쿼시를 체크아웃해도 그 작업으로 본다 */
+async function workIssue($: EngineInterface): Promise<string | null> {
+  const head = await git($, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  if (head === null) return null
+
+  const matched = /^[^/]+\/#(L?\d+)-./.exec(head.replace(/-(\d{3}|squash)$/, ''))
+
+  return matched === null ? null : (matched[1] ?? null)
+}
+
+/** 답변이 안내한 `/wtflow:plan <N>` 의 번호 — 이슈를 막 만든 턴의 끝맺음. 여럿이면 마지막 것 */
+function plannedIssue(answer: string): string | null {
+  const found = [...answer.matchAll(/\/wtflow:plan\s+(L?\d+)\b/g)]
+
+  return found.length > 0 ? (found[found.length - 1]?.[1] ?? null) : null
+}
+
+/**
+ * 지금 단계에서 칠 다음 명령(#94) — 판정은 로컬 git·진행 메모만, 이슈 번호만 직전 답변에서.
+ *   작업 브랜치 : 계획 전 → plan · 남은 항목 있음 → auto --no-quiz · 전부 닫힘 → mr
+ *   작업 브랜치 밖 : 막 만든 이슈 → plan <N> · 이슈 없는 변경 → issue
+ * `--no-ask` 는 결정·의도 재확인까지 끄므로 제안하지 않는다 — 사용자가 직접 칠 때만 쓴다
+ */
+async function nextCommand($: EngineInterface): Promise<string | null> {
+  const issue = await workIssue($)
+  if (issue !== null) {
+    const memo = await readMemo($)
+    const steps = Number(memo.get('steps')) || 0
+    if (steps === 0) return `/wtflow:plan ${issue}`
+
+    const closed = new Set((memo.get('done') ?? '').split(/\s+/).filter(Boolean).map(Number))
+    const allClosed = Array.from({ length: steps }, (_, i) => i + 1).every(n => closed.has(n))
+
+    return allClosed ? '/wtflow:mr' : '/wtflow:auto --no-quiz'
+  }
+
+  const pending = await read($, pendingIssue)
+  if (pending !== null) return `/wtflow:plan ${pending}`
+
+  return (await issueLessChange($)) ? '/wtflow:issue' : null
+}
+
 /** 다시 계산해 저장 — 같으면 쓰지 않아 다시 그리지 않는다 */
 async function refresh($: EngineInterface): Promise<void> {
   const next = await compute($)
@@ -198,6 +269,14 @@ export const register: Register = on => {
     const done = await next(e)
     await refresh($)
 
+    // 이슈를 막 만든 턴이면 그 번호를 들고 있다가 plan 을 제안한다. 작업 브랜치에 들어가면 놓는다
+    if ((await workIssue($)) !== null) {
+      await update($, pendingIssue, () => null)
+    } else {
+      const made = plannedIssue(e.answer)
+      if (made !== null) await update($, pendingIssue, () => made)
+    }
+
     return done
   }).catch(($, e, next) => next(e))
 
@@ -207,6 +286,20 @@ export const register: Register = on => {
     await refresh($)
 
     return ran
+  }).catch(($, e, next) => next(e))
+
+  // 엔진이 턴 뒤에 내는 Tab 제안을 wtflow 의 다음 단계로 바꾼다(#94).
+  // 다른 플러그인이 낸 제안(origin.kind === 'plugin')은 건드리지 않는다
+  on('prompt.suggest', async ($, e, next) => {
+    if (e.origin.kind !== 'suggestion') return next(e)
+
+    const command = await nextCommand($)
+    if (command !== null) return next({ ...e, text: command })
+
+    // 단계를 판정 못 해도 엔진이 옵션 없는 auto 를 냈으면 퀴즈만 끈다 — 결정·의도 재확인은 남는다(#85 흡수)
+    if (/^\/wtflow:auto\s*$/.test(e.text)) return next({ ...e, text: '/wtflow:auto --no-quiz' })
+
+    return next(e)
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
