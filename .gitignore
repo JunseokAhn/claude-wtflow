@@ -7,3 +7,4 @@
 
 # mod 를 불러온 엔진이 편집기용 타입을 여기 쓴다 — 생성물이라 추적하지 않는다.
 .claude-plugin/types/
+/tsconfig.json
