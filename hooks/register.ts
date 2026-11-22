@@ -72,8 +72,23 @@ function plannedOf(tasks: string | undefined, step: number): number {
   return 1
 }
 
-/** 지금 Step 의 커밋 수 — 바로 앞 경계(다른 mirror tip 또는 기준 브랜치와 갈라진 곳)부터 이 mirror tip 까지 */
-async function stepCommits($: EngineInterface, tip: string, others: string[]): Promise<number> {
+/**
+ * 지금 Step 의 커밋 수 — mirror 의 reflog 에 남은 서로 다른 커밋 수.
+ *
+ * step 스킬과 훅(guard-direct-commit.sh)은 커밋마다 그 Step 의 mirror 를 새 커밋으로 옮긴다.
+ * 그래서 끝난 Step 을 나중에 고쳐 커밋이 다른 Step 사이에 끼어도 Step 마다 따로 센다.
+ * 경계부터 세면 끼어든 다른 Step 의 커밋 뒤만 세게 된다. reflog 가 없으면(만료·꺼짐) 경계 셈으로 물러선다.
+ */
+async function stepCommits($: EngineInterface, name: string, tip: string, others: string[]): Promise<number> {
+  const logged = await git($, ['reflog', 'show', '--format=%H', `refs/heads/${name}`])
+  const seen = new Set((logged ?? '').split('\n').filter(Boolean))
+  if (seen.size > 0) return seen.size
+
+  return countFromBound($, tip, others)
+}
+
+/** reflog 가 없을 때 — 바로 앞 경계(다른 mirror tip 또는 기준 브랜치와 갈라진 곳)부터 이 mirror tip 까지 */
+async function countFromBound($: EngineInterface, tip: string, others: string[]): Promise<number> {
   const bounds: string[] = []
 
   for (const other of others) {
@@ -118,9 +133,9 @@ async function compute($: EngineInterface): Promise<Progress | null> {
     .split('\n')
     .map(row => row.split(' '))
     .filter(([name]) => name !== undefined && name.startsWith(`${accumulator}-`) && MIRROR.test(name))
-    .map(([name, tip]) => ({ step: Number(MIRROR.exec(name ?? '')?.[1]), tip: tip ?? '' }))
+    .map(([name, tip]) => ({ name: name ?? '', step: Number(MIRROR.exec(name ?? '')?.[1]), tip: tip ?? '' }))
 
-  let current: { step: number; tip: string } | undefined
+  let current: { name: string; step: number; tip: string } | undefined
   let nearest = Number.POSITIVE_INFINITY
   for (const mirror of mirrors) {
     if (!(await gitOk($, ['merge-base', '--is-ancestor', mirror.tip, 'HEAD']))) continue
@@ -135,7 +150,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   if (current === undefined) {
     rest = `Step 0${total} ${STATE.ready}`
   } else {
-    const count = await stepCommits($, current.tip, mirrors.map(m => m.tip))
+    const count = await stepCommits($, current.name, current.tip, mirrors.map(m => m.tip))
     const planned = plannedOf(memo.get('tasks'), current.step)
     const tasks = `${count}/${planned}`
     const done = (memo.get('done') ?? '').split(/\s+/).includes(String(current.step))
