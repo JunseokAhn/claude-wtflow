@@ -19,6 +19,9 @@
 # 둘을 한 값으로 합치지 않는다 — 체크박스 예외의 "한 줄만 바꾼다" 는 좁은 계약이
 # 본문 전체 재작성까지 덮어버린다.
 #
+# 로컬 이슈(#L<N>)도 같다 — 본문은 `wtflow-local-issue edit <L<N>> -F <파일>` 로만 바뀐다.
+# 파일을 Edit 도구로 직접 고치는 길은 이 훅이 못 본다(matcher 가 Bash) — 그래서 host-adapter 가 그 길을 금지한다.
+#
 # 판정 못 하면 통과시킨다(fail-open). 훅이 못 읽는 payload 때문에 작업이 서는 것이,
 # 막지 못한 본문 수정 하나보다 나쁘다.
 set -u
@@ -47,6 +50,13 @@ case "$cmd" in
   *"$SENTINEL_REWRITE"*)  exit 0 ;;      # wtflow:issue·wtflow:mr 재작성 모드
 esac
 
+# 로컬 이슈(#L<N>) — 본문 플래그가 `-F` 라 아래 호스트 판정과 따로 본다. 제목만 바꾸는 `-t` 는 통과
+if printf '%s' "$cmd" | grep -Eq '(^|[[:space:]/])wtflow-local-issue[[:space:]]+edit([[:space:]]|$)'; then
+  printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])-F([[:space:]]|$)' || exit 0
+  target='로컬 이슈'
+  route='/wtflow:issue --rewrite L<N>'
+else
+
 # 본문 플래그를 동반하지 않으면 본문 수정이 아니다 (제목·라벨만 바꾸는 호출은 통과)
 printf '%s' "$cmd" \
   | grep -Eq '(^|[[:space:]])(-d|-b|--description|--body|--body-file)([[:space:]]|=)' \
@@ -61,6 +71,7 @@ elif printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])(glab[[:space:]]+mr[[:space:]
   route='/wtflow:mr --rewrite'
 else
   exit 0
+fi
 fi
 
 printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s 본문을 스킬 밖에서 고치려 했습니다. 재작성에는 지켜야 할 계약이 있습니다 — 저장소 템플릿 준수, 절·줄 수 변화 미리보기, 사용자 확인. 직접 호출하면 그게 전부 통과됩니다.\\n\\n%s 를 대신 쓰세요.\\n\\n이미 그 재작성 모드를 타고 계약(브리핑 재수집·상한 재검사·사용자 확인)을 전부 통과한 마지막 쓰기라면 prefix 가 빠진 것입니다 — 명령 앞에 %s 를 붙이세요. 계약을 건너뛰고 붙이면 예외가 그대로 우회로가 됩니다.\\n\\n체크박스 동기화(`- [ ]` 한 줄만 켜는 wtflow:step — /wtflow:next 도 그 경로를 탄다)라면 %s 를 붙이세요."}}\n' \
