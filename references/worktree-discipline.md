@@ -14,6 +14,33 @@ wtflow 스킬이 공유하는 규율. 브랜치 이름, Step 모델, note 종류
 - 큰 작업 임계: 4단계 이상 또는 1주 이상이면 통합 브랜치 + accumulator + 작업단위(Step) 3단계 패턴.
   작은 작업은 기본 브랜치(`develop`, 없으면 `main`)로 직접 PR 1개로 충분
 
+### 격리 세션의 셸 명령
+
+**`EnterWorktree` 로 들어간 세션은 Bash 명령을 실행 전에 검사받는다** — 명령이 워크트리 안에 머무는지
+Claude Code 가 문자열로 확인하고, 확인할 수 없으면 실행하지 않고 거부한다. 이 플러그인의 훅이 하는 일이 아니다.
+
+```
+This session is isolated in the worktree <경로>, but this command is too complex to verify that it stays inside the worktree.
+… this command names git in a form too complex to verify …
+```
+
+거부되면 모델이 명령을 쪼개 다시 보내 왕복이 한 번 더 든다. **스킬이 이끄는 명령은 처음부터 아래 꼴로 낸다.**
+
+| 규칙 | 거부되는 꼴 | 통과하는 꼴 |
+|---|---|---|
+| **한 줄에 명령 하나** | `git status; git log -1` · `git fetch && git rebase …` | 호출을 나눠 `git status` 와 `git log -1` 을 따로 |
+| **변수 대입 금지** | `N=<경로>; L=<경로>/scripts/<스크립트>; "$L" …` | 값을 그 자리에 풀어 쓴다 — `<경로>/scripts/<스크립트> …` |
+| **명령 치환·파이프를 git 인자에 섞지 않는다** | `git -C <경로> log $(git merge-base …)..HEAD` | 앞 명령의 출력을 읽고 값을 적어 다음 명령을 낸다 |
+| **워크트리 안은 상대경로** | `git -C <메인 체크아웃> …` · 메인 체크아웃 절대경로 | 현재 디렉토리 기준 `git …` · `references/…` |
+
+- **git 을 여러 번 불러야 하는 판정은 스크립트 한 줄로 부른다** — `${CLAUDE_PLUGIN_ROOT}/scripts/<스크립트>`.
+  스크립트 안의 git 호출은 검사를 받지 않는다. 검사는 모델이 보내는 명령 문자열에만 걸린다 — 훅도 같은 이유로 걸리지 않는다
+- **공유 체크아웃을 향한 명령은 우회로가 없다** — 다른 워킹트리를 향한 `git -C` 는 `!` 로 실행해도 거부된다.
+  그 일은 스크립트·훅에 맡기거나, 사용자에게 Claude Code 밖 터미널 명령을 준다(`wtflow:step` 계약 4)
+- **Write·Edit 도구도 공유 체크아웃 경로를 거부한다** — 워크트리 git 디렉토리 안 파일(`progress-memo.md` 의 진행 메모)은
+  셸 리디렉션 한 줄로 쓴다 — `printf '<내용>' > <git-dir>/wtflow-memo`
+- 이 규칙은 **워크트리에 격리된 세션**에 걸린다 — 메인 체크아웃에서 도는 단계(`wtflow:plan` 의 워크트리 생성 전)는 해당 없다
+
 ## 커밋 단위 = 태스크 / 분기(Step) = 작업 항목
 
 워크트리 작업은 두 단계다:
