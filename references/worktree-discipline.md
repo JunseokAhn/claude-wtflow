@@ -31,6 +31,7 @@ This session is isolated in the worktree <경로>, but this command is too compl
 | **한 줄에 명령 하나** | `git status; git log -1` · `git fetch && git rebase …` | 호출을 나눠 `git status` 와 `git log -1` 을 따로 |
 | **변수 대입 금지** | `N=<경로>; L=<경로>/scripts/<스크립트>; "$L" …` | 값을 그 자리에 풀어 쓴다 — `<경로>/scripts/<스크립트> …` |
 | **명령 치환·파이프를 git 인자에 섞지 않는다** | `git -C <경로> log $(git merge-base …)..HEAD` | 앞 명령의 출력을 읽고 값을 적어 다음 명령을 낸다 |
+| **스크립트를 heredoc 으로 넘기지 않는다** — git 이 없어도 거부된다 | `python3 - <<'EOF' … EOF` | 스크립트를 scratch 파일로 쓰고 `python3 <파일> <인자>` 한 줄 |
 | **워크트리 안은 상대경로** | `git -C <메인 체크아웃> …` · 메인 체크아웃 절대경로 | 현재 디렉토리 기준 `git …` · `references/…` |
 
 - **git 을 여러 번 불러야 하는 판정은 스크립트 한 줄로 부른다** — `${CLAUDE_PLUGIN_ROOT}/scripts/<스크립트>`.
