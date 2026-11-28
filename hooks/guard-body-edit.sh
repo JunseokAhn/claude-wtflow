@@ -44,11 +44,14 @@ fi
 
 [ -n "$cmd" ] || exit 0
 
-# 예외 — 스킬이 센티넬로 스스로를 밝힌 호출
-case "$cmd" in
-  *"$SENTINEL_CHECKBOX"*) exit 0 ;;      # wtflow:step 체크박스 동기화
-  *"$SENTINEL_REWRITE"*)  exit 0 ;;      # wtflow:issue·wtflow:mr 재작성 모드
-esac
+# 예외 — 스킬이 센티넬로 스스로를 밝힌 호출. 센티넬은 바로 뒤 명령 하나에만 붙는다 —
+# 그 명령을 다음 `;`·`&`·`|` 까지 지우고, 남은 줄을 아래에서 센티넬 없는 호출과 똑같이 판정한다.
+# 줄 어디에든 센티넬이 있으면 통째로 통과시키면 `WTFLOW_CHECKBOX_SYNC=1 gh issue edit … && gh pr edit <N> --body …`
+# 의 뒤쪽 MR 본문 수정까지 예외가 된다.
+#   WTFLOW_CHECKBOX_SYNC=1  wtflow:step 체크박스 동기화
+#   WTFLOW_BODY_REWRITE=1   wtflow:issue·wtflow:mr 재작성 모드
+cmd=$(printf '%s' "$cmd" \
+  | sed -E "s/(^|[;&|[:space:]])($SENTINEL_CHECKBOX|$SENTINEL_REWRITE)[[:space:]][^;&|]*/\\1/g")
 
 # 본문 플래그는 수정 명령 자신에게 붙은 것만 본다 — 명령 뒤에서 `;`·`&`·`|` 를 만나기 전까지(줄바꿈은 grep 이 줄 단위라 저절로 끊긴다).
 # 명령 줄 전체에서 찾으면 `git worktree add … -b <브랜치> && gh issue edit <N> --add-assignee @me` 처럼
