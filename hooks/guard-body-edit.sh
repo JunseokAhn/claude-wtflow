@@ -50,28 +50,25 @@ case "$cmd" in
   *"$SENTINEL_REWRITE"*)  exit 0 ;;      # wtflow:issue·wtflow:mr 재작성 모드
 esac
 
-# 로컬 이슈(#L<N>) — 본문 플래그가 `-F` 라 아래 호스트 판정과 따로 본다. 제목만 바꾸는 `-t` 는 통과
-if printf '%s' "$cmd" | grep -Eq '(^|[[:space:]/])wtflow-local-issue[[:space:]]+edit([[:space:]]|$)'; then
-  printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])-F([[:space:]]|$)' || exit 0
+# 본문 플래그는 수정 명령 자신에게 붙은 것만 본다 — 명령 뒤에서 `;`·`&`·`|` 를 만나기 전까지(줄바꿈은 grep 이 줄 단위라 저절로 끊긴다).
+# 명령 줄 전체에서 찾으면 `git worktree add … -b <브랜치> && gh issue edit <N> --add-assignee @me` 처럼
+# 체인 속 다른 명령의 `-b`·`-d`·`-F` 까지 본문 수정으로 읽어, 본문을 안 바꾸는 호출이 막혔다.
+# 플래그가 없으면 본문 수정이 아니다 (제목·라벨·담당자만 바꾸는 호출은 통과)
+own='([[:space:]][^;&|]*)?[[:space:]]'
+host_flag='(-d|-b|--description|--body|--body-file)([[:space:]]|=)'
+
+# 어느 표면인가 — 안내할 스킬 경로가 갈린다. 로컬 이슈(#L<N>)는 본문 플래그가 `-F` 다
+if printf '%s' "$cmd" | grep -Eq '(^|[[:space:]/])wtflow-local-issue[[:space:]]+edit'"$own"'-F([[:space:]]|$)'; then
   target='로컬 이슈'
   route='/wtflow:issue --rewrite L<N>'
-else
-
-# 본문 플래그를 동반하지 않으면 본문 수정이 아니다 (제목·라벨만 바꾸는 호출은 통과)
-printf '%s' "$cmd" \
-  | grep -Eq '(^|[[:space:]])(-d|-b|--description|--body|--body-file)([[:space:]]|=)' \
-  || exit 0
-
-# 어느 표면인가 — 안내할 스킬 경로가 갈린다
-if printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])(glab[[:space:]]+issue[[:space:]]+update|gh[[:space:]]+issue[[:space:]]+edit)([[:space:]]|$)'; then
+elif printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])(glab[[:space:]]+issue[[:space:]]+update|gh[[:space:]]+issue[[:space:]]+edit)'"$own$host_flag"; then
   target='이슈'
   route='/wtflow:issue --rewrite <N>'
-elif printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])(glab[[:space:]]+mr[[:space:]]+update|gh[[:space:]]+pr[[:space:]]+edit)([[:space:]]|$)'; then
+elif printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])(glab[[:space:]]+mr[[:space:]]+update|gh[[:space:]]+pr[[:space:]]+edit)'"$own$host_flag"; then
   target='MR'
   route='/wtflow:mr --rewrite'
 else
   exit 0
-fi
 fi
 
 printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s 본문을 스킬 밖에서 고치려 했습니다. 재작성에는 지켜야 할 계약이 있습니다 — 저장소 템플릿 준수, 절·줄 수 변화 미리보기, 사용자 확인. 직접 호출하면 그게 전부 통과됩니다.\\n\\n%s 를 대신 쓰세요.\\n\\n이미 그 재작성 모드를 타고 계약(브리핑 재수집·상한 재검사·사용자 확인)을 전부 통과한 마지막 쓰기라면 prefix 가 빠진 것입니다 — 명령 앞에 %s 를 붙이세요. 계약을 건너뛰고 붙이면 예외가 그대로 우회로가 됩니다.\\n\\n체크박스 동기화(`- [ ]` 한 줄만 켜는 wtflow:step — /wtflow:next 도 그 경로를 탄다)라면 %s 를 붙이세요."}}\n' \
