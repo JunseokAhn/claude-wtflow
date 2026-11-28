@@ -52,6 +52,8 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
 
 ## 계약 (보장되어야 하는 것)
 
+**셸 명령은 `worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이. 워크트리에 격리된 세션은 그 밖의 꼴을 실행 전에 거부한다.
+
 1. **원본을 건드리지 않는다** — accumulator·mirror 를 체크아웃하지도, `-f` 로 옮기지도,
    reset·rebase·amend 하지도 않는다. 이 스킬이 쓰는 ref 는 `<accumulator>-squash` 하나뿐이다.
    - 워크트리 브랜치에서 떠나지 않는다(`worktree-discipline.md` 의 행동 정책)
@@ -68,11 +70,12 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
 
 3. **체크아웃 없이 접는다 — `git commit-tree` 를 쓴다.** 워킹트리도 인덱스도 안 건드린다.
    ```
-   prev=$(git rev-parse "<base>")
-   # 구간마다: 그 구간 마지막 커밋의 트리를 그대로 새 부모 위에 올린다
-   tree=$(git rev-parse "<구간 마지막 커밋>^{tree}")
-   prev=$(git commit-tree "$tree" -p "$prev" -F "<메시지 파일>")
+   git rev-parse "<base>"                                         # 첫 부모 해시
+   # 구간마다 두 줄 — 그 구간 마지막 커밋의 트리를 그대로 새 부모 위에 올린다
+   git rev-parse "<구간 마지막 커밋>^{tree}"                       # 트리 해시
+   git commit-tree <트리 해시> -p <부모 해시> -F "<메시지 파일>"     # 새 커밋 해시 = 다음 구간의 부모
    ```
+   - **명령마다 따로 부르고 찍힌 해시를 다음 명령에 적는다** — 변수에 담아 잇지 않는다(계약 앞 셸 규칙)
    - **`merge --squash` 를 쓰지 않는다** — 인덱스와 워킹트리를 거치므로 워크트리가 더러워지고,
      충돌이 나면 작업 중이던 상태가 깨진다. `commit-tree` 는 오브젝트만 만든다
    - **구간의 트리를 통째로 쓰므로 내용이 안 바뀐다** — diff 를 다시 적용하는 게 아니라

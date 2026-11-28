@@ -36,6 +36,8 @@ disable-model-invocation: false
 
 ## 절차
 
+**셸 명령은 `worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이. 워크트리에 격리된 세션은 그 밖의 꼴을 실행 전에 거부한다.
+
 1. **워크트리 확인** — `git rev-parse --show-toplevel` + `git worktree list`. main 워킹트리면 경고만 하고 진행(워크트리 전용은 아니다 — `-N` 만으로도 동작).
 2. **accumulator 확정 + 이슈 번호** — `-a` 우선. 없으면 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지). **`/#` 뒤 이슈 번호(`42`·`L3`)** 가 대상 이슈다(`-N` 이 있으면 우선). accumulator 도 `-N` 도 못 구하면 표 없이 한 줄 안내 후 종료.
    - **accumulator 가 `/+<slug>` 면 표 없이 이전 안내 한 줄 후 종료** — 예전 이슈 없는 작업이다(`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
