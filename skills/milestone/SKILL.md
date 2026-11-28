@@ -8,7 +8,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지), `${CLAUDE_PLUGIN_ROOT}/references/note-lock.md`(note 쓰기·착수 표 게시의 동시 수정 방지)를 읽는다. `## 계약 변경 전파` 를 돌 때만 `${CLAUDE_PLUGIN_ROOT}/references/contract-change-notice.md`(작업 중 세션 알림)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지), `${CLAUDE_PLUGIN_ROOT}/references/note-lock.md`(note 쓰기·착수 표 게시의 동시 수정 방지)를 읽는다. `## 계약 변경 전파` 를 돌 때만 `${CLAUDE_PLUGIN_ROOT}/references/contract-change-notice.md`(작업 중 세션 알림)도 읽는다. `## 계약 작성 중 조사` 에서 저장소 관례를 볼 때만 `${CLAUDE_PLUGIN_ROOT}/references/practice-survey.md`(관례 조사 절차)를 읽는다.**
 
 이슈는 "무엇/왜"의 짧은 메모여야 하는데(wtflow:issue 계약 4), 여러 이슈가 엮인 작업은 착수 전에
 페이로드·타입·에러코드·호출 순서까지 정해두게 된다. **그걸 적을 곳이 없어서 이슈가 비대해진다.**
@@ -95,6 +95,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
 
 6. **공통 계약 작성 — 여기가 본체다. 날조 금지**
    - 출처는 **대화에서 실제로 정한 것 + 코드·스펙 파일**뿐. 근거 없는 칸은 `(미정)`
+   - **미정인 값을 정하기 전에 그 값에 걸린 조사를 한다** — `## 계약 작성 중 조사`. 해당하는 조사가 없으면 건너뛴다
    - 갱신할 때마다 **계약 현황 표 ①** 출력. 되묻기 직전에는 반드시
    - 따져서 고른 것은 `결정` 섹션에 한 줄로. 논의 재현이 아니라 결론과 트레이드오프만
    - 분량 제한 없음 — 이슈에 못 적던 상세가 전부 여기 들어간다
@@ -144,6 +145,27 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
 9. **최종 출력** — 결과 표 ③ + **착수 표**(`## 착수 표`) + 문서 경로 + 다음 단계(`/wtflow:plan <N>`)
    - 착수 표는 이슈를 만들지 않은 실행(`--no-issue`·「계약만 갱신」)에서도 note 에 분할 표가 있으면 낸다
    - **착수 표를 낸 뒤 묻지 않고 마일스톤 설명에 게시한다**(`### 설명에 게시`)
+
+## 계약 작성 중 조사
+
+**미정인 계약 값을 정하기 전에 그 값에 걸린 사실을 저장소에서 확인한다.** 이슈를 만든 뒤에 계약 값이 바뀌면
+그 값을 옮겨 둔 이슈를 전부 고쳐야 한다(`## 계약 변경 전파`). 그래서 조사는 분할 직전이 아니라 값을 정하는 계약 6 에서 끝낸다.
+
+| 조사 | 언제 하나 | 무엇을 보나 | 결과가 가는 곳 |
+|---|---|---|---|
+| 배포 상태 | 계약이 테이블·enum·정책을 바꿀 때 | 그 대상을 만든 마이그레이션·코드가 기본 브랜치에 머지됐는지, 릴리스 태그에 들어갔는지 | `결정` — 기존 마이그레이션을 고칠지 새로 낼지 |
+| 저장소 관례 | 계약이 상태 코드·에러 코드·경로 꼴을 정할 때 | `practice-survey.md` 절차 — 조사 범위는 그 문서의 `milestone` 행 | `따름` 은 그 꼴을 계약 값으로, `관례 없음`·`관례 충돌` 은 되묻기 |
+| 저장된 값 | 계약이 기존 값의 이름을 바꿀 때 | 그 값이 DB·캐시에 문자열로 저장되는지 — 컬럼 타입·enum 저장 방식·캐시 키 | note 의 `배포 작업 점검` 줄 + 치환·캐시 비우기는 `배포 단위` 표의 작업 칸 |
+| 시안 대조 | 이슈·대화에 시안 링크가 있을 때 | 시안의 문구·필드와 요청이 같은지 | 어긋나면 되묻기 |
+| 용어 | 계약이 새 이름을 정할 때 | 저장소에 같은 이름이 이미 있는지 — Grep | note 의 `## 용어` 절 |
+
+- **해당하지 않는 조사는 하지 않고 출력에도 내지 않는다** — 「해당 없음」 줄을 남기지 않는다
+- **결과마다 근거 한 줄을 붙인다** — `파일:줄` 이나 명령 출력. 근거를 못 찾으면 그 값은 `(미정)` 그대로 둔다
+- **운영에 나갔는지는 저장소로 다 알 수 없다** — 머지·태그로 단정하지 못하면 사용자에게 묻는다(`## 되묻기`).
+  기본 브랜치에 없으면 운영에도 없다고 본다
+- 조사가 값을 정했으면 표 ① 을 다시 낸다(`## 중간 표 출력`)
+- **조사 결과가 작업을 늘리면 분할 표에도 반영한다** — 운영 데이터 치환 스크립트, 배포를 둘로 나눌 근거가 그 예다.
+  흔하지는 않다 — 대부분은 계약 값만 정한다
 
 ## 중간 표 출력
 
