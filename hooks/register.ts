@@ -122,37 +122,42 @@ async function outside($: EngineInterface): Promise<Progress | null> {
   return (await issueLessChange($)) ? { issue: '#?', rest: '', next: '/wtflow:issue' } : null
 }
 
-/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>`)가 아니면 그 밖의 표시(outside) */
-async function compute($: EngineInterface): Promise<Progress | null> {
-  const head = await git($, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
-  if (head === null) return null
+type Mirror = { name: string; step: number; tip: string }
 
-  // mirror(-NNN)·스쿼시(-squash)를 체크아웃했어도 그 작업의 진행을 보인다
-  const accumulator = head.replace(/-(\d{3}|squash)$/, '')
-  const matched = /^[^/]+\/#(L?\d+)-./.exec(accumulator)
-  if (matched === null) return outside($)
-
-  const memo = await readMemo($)
-  const steps = Number(memo.get('steps')) || 0
-
-  // 계획 전 — Step 이 아직 없으니 Step 칸 대신 칠 명령을 보인다(#98)
-  if (steps === 0) return { issue: `#${matched[1]}`, rest: '', next: `/wtflow:plan ${matched[1]}` }
-  const total = steps > 0 ? `/${steps}` : ''
-
-  // 지금 Step = HEAD 의 조상인 mirror 중 HEAD 에 가장 가까운 것 — Step 은 번호 순서와 다르게 닫힐 수 있어
-  // 번호로 고르지 않는다. 커밋 시각도 같은 초에 겹칠 수 있어 거리로 잰다
+/** 이 작업의 mirror(`<accumulator>-NNN`) — 이름·Step 번호·tip */
+async function mirrorsOf($: EngineInterface, accumulator: string): Promise<Mirror[]> {
   const listed = await git($, [
     'for-each-ref',
     '--format=%(refname:short) %(objectname)',
     `refs/heads/${accumulator}-*`,
   ])
-  const mirrors = (listed ?? '')
+
+  return (listed ?? '')
     .split('\n')
     .map(row => row.split(' '))
     .filter(([name]) => name !== undefined && name.startsWith(`${accumulator}-`) && MIRROR.test(name))
     .map(([name, tip]) => ({ name: name ?? '', step: Number(MIRROR.exec(name ?? '')?.[1]), tip: tip ?? '' }))
+}
 
-  let current: { name: string; step: number; tip: string } | undefined
+/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>`)가 아니면 그 밖의 표시(outside) */
+async function compute($: EngineInterface): Promise<Progress | null> {
+  const work = await workBranch($)
+  if (work === null) return outside($)
+  const { accumulator, issue } = work
+
+  const memo = await readMemo($)
+  const steps = Number(memo.get('steps')) || 0
+  const mirrors = await mirrorsOf($, accumulator)
+
+  // 계획 전 — Step 이 아직 없으니 Step 칸 대신 칠 명령을 보인다(#98).
+  // 메모가 없어도 mirror 가 있으면 계획 뒤다 — 메모 쓰기가 막혔던 브랜치를 계획 전으로 읽지 않는다(#99)
+  if (steps === 0 && mirrors.length === 0) return { issue: `#${issue}`, rest: '', next: `/wtflow:plan ${issue}` }
+  const total = steps > 0 ? `/${steps}` : ''
+
+  // 지금 Step = HEAD 의 조상인 mirror 중 HEAD 에 가장 가까운 것 — Step 은 번호 순서와 다르게 닫힐 수 있어
+  // 번호로 고르지 않는다. 커밋 시각도 같은 초에 겹칠 수 있어 거리로 잰다
+
+  let current: Mirror | undefined
   let nearest = Number.POSITIVE_INFINITY
   for (const mirror of mirrors) {
     if (!(await gitOk($, ['merge-base', '--is-ancestor', mirror.tip, 'HEAD']))) continue
@@ -184,7 +189,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
 
   return {
     milestone: memo.get('milestone') || undefined,
-    issue: `#${matched[1]}`,
+    issue: `#${issue}`,
     rest,
     // Tab 제안과 같은 판정을 그대로 불러 힌트 줄과 제안이 어긋나지 않게 한다(#98) — auto --no-quiz · mr
     next: (await nextCommand($)) ?? undefined,
@@ -219,14 +224,20 @@ async function issueLessChange($: EngineInterface): Promise<boolean> {
   return false
 }
 
-/** 작업 브랜치면 이슈 번호(`94` · `L3`), 아니면 null — mirror·스쿼시를 체크아웃해도 그 작업으로 본다 */
-async function workIssue($: EngineInterface): Promise<string | null> {
+/** 작업 브랜치면 accumulator 와 이슈 번호(`94` · `L3`), 아니면 null — mirror·스쿼시를 체크아웃해도 그 작업으로 본다 */
+async function workBranch($: EngineInterface): Promise<{ accumulator: string; issue: string } | null> {
   const head = await git($, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
   if (head === null) return null
 
-  const matched = /^[^/]+\/#(L?\d+)-./.exec(head.replace(/-(\d{3}|squash)$/, ''))
+  const accumulator = head.replace(/-(\d{3}|squash)$/, '')
+  const issue = /^[^/]+\/#(L?\d+)-./.exec(accumulator)?.[1]
 
-  return matched === null ? null : (matched[1] ?? null)
+  return issue === undefined ? null : { accumulator, issue }
+}
+
+/** 작업 브랜치면 이슈 번호, 아니면 null */
+async function workIssue($: EngineInterface): Promise<string | null> {
+  return (await workBranch($))?.issue ?? null
 }
 
 /** 답변이 안내한 `/wtflow:plan <N>` 의 번호 — 이슈를 막 만든 턴의 끝맺음. 여럿이면 마지막 것 */
@@ -239,15 +250,20 @@ function plannedIssue(answer: string): string | null {
 /**
  * 지금 단계에서 칠 다음 명령(#94) — 판정은 로컬 git·진행 메모만, 이슈 번호만 직전 답변에서.
  *   작업 브랜치 : 계획 전 → plan · 남은 항목 있음 → auto --no-quiz · 전부 닫힘 → mr
+ *                 메모 없음 + mirror 있음 → next — 남은 항목 수를 모르니 이슈를 읽는 명령으로(#99)
  *   작업 브랜치 밖 : 막 만든 이슈 → plan <N> · 이슈 없는 변경 → issue
  * `--no-ask` 는 결정·의도 재확인까지 끄므로 제안하지 않는다 — 사용자가 직접 칠 때만 쓴다
+ *
+ * 메모가 이슈보다 낡았을 수 있다 — 다른 세션이 이슈에 작업 항목을 더하면 메모의 steps 가 모자란다.
+ * 이슈를 이미 읽는 스킬(step·next·mr)이 그때 메모를 다시 맞추므로 여기서는 호스트를 부르지 않는다
  */
 async function nextCommand($: EngineInterface): Promise<string | null> {
-  const issue = await workIssue($)
-  if (issue !== null) {
+  const work = await workBranch($)
+  if (work !== null) {
+    const { accumulator, issue } = work
     const memo = await readMemo($)
     const steps = Number(memo.get('steps')) || 0
-    if (steps === 0) return `/wtflow:plan ${issue}`
+    if (steps === 0) return (await mirrorsOf($, accumulator)).length > 0 ? '/wtflow:next' : `/wtflow:plan ${issue}`
 
     const closed = new Set((memo.get('done') ?? '').split(/\s+/).filter(Boolean).map(Number))
     const allClosed = Array.from({ length: steps }, (_, i) => i + 1).every(n => closed.has(n))
