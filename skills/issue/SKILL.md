@@ -1,14 +1,14 @@
 ---
 name: issue
 description: 이슈 생성·본문 재작성 + 착수 전 계약을 이슈 note 로 1회 기록 (브랜치·워크트리·Step 분해는 wtflow:plan 몫). GitHub·GitLab·Gitea 를 remote 주소로 가려 부르고, 호스트가 없거나 --local 이면 로컬 이슈 #L<N> 으로 만들고, --to-host 로 호스트 이슈로 옮긴다. "이슈 만들어줘/등록/GitHub에 올려줘/GitLab에 올려줘" 와 "이슈 본문 다시 써줘/갱신해줘/반영해줘" 의도에 자율 호출. 이슈 본문을 바꾸는 유일한 경로 — 이슈 수정 명령 직접 호출 금지. prefix 자동, 이슈 본문은 "무엇/왜" + 큰 틀 작업 항목만 담아 자족적으로 유지.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 gh *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-issue *), Bash(mkdir *), Bash(ls *), Read, Write, Glob, Bash(*/scripts/wtflow-rename-work *), Bash(mv *), AskUserQuestion, Skill, EnterWorktree, ExitWorktree
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 gh *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-issue *), Bash(mkdir *), Bash(ls *), Read, Write, Glob, Bash(*/scripts/wtflow-rename-work *), Bash(mv *), AskUserQuestion, Skill, EnterWorktree, ExitWorktree, ListAgents, SendMessage
 ---
 
 # /wtflow:issue — GitLab 이슈 생성·본문 재작성
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 라벨·제목·본문·템플릿·확인 절차는 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `issue-convention.md` 를 읽는다. 진행 방향 확인 질문(계약 10)은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-direction.md`(§8 진행 방향)를 읽는다. `--rewrite` 면 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(본문 재작성 규율·훅 계약)도 읽는다. 계약 8 에서 note 를 쓸 때만 `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(이슈 note 규격)를 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 라벨·제목·본문·템플릿·확인 절차는 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `issue-convention.md` 를 읽는다. 진행 방향 확인 질문(계약 10)은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-direction.md`(§8 진행 방향)를 읽는다. `--rewrite` 면 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(본문 재작성 규율·훅 계약)와 `contract-change-notice.md`(작업 중 세션 알림)도 읽는다. 계약 8 에서 note 를 쓸 때만 `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(이슈 note 규격)를 읽는다.**
 
 ## 트리거
 
@@ -174,8 +174,21 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
      §1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 바뀌는 줄 원문과 수치. 셸 출력에만 두면 접혀서 안 보인다
 4. **반영** — `body-rewrite.md` 의 `## 본문은 파일로 넘긴다` · `## WTFLOW_BODY_REWRITE=1 을 빼지 않는다`.
    제목도 바꾸면 `-t "<새 제목>"` 을 함께
-5. **출력** — 이슈 URL + 3에서 낸 변화 수치를 실제 반영값으로 다시 한 줄
-6. **마일스톤 쪽으로 잇는다** — 아래 `### 마일스톤 쪽으로 잇는다`
+5. **작업 중인 세션에 알린다** — 아래 `### 작업 중인 세션에 알린다`. 반영이 성공한 이슈가 하나라도 있으면 언제나 돈다
+6. **출력** — 이슈 URL + 3에서 낸 변화 수치를 실제 반영값으로 다시 한 줄 + 5 의 `세션 알림 :` 한 줄
+7. **마일스톤 쪽으로 잇는다** — 아래 `### 마일스톤 쪽으로 잇는다`
+
+### 작업 중인 세션에 알린다
+
+**본문을 쓴 자리가 알림까지 한다.** 이슈 본문이 바뀌면 그 이슈를 이미 작업 중인 세션은 착수 때 읽은 옛 본문을 들고 있어,
+그대로 재작성하면 바뀐 줄을 덮어쓴다. 알림을 마일스톤 전파의 마지막 단계에 두었을 때는 그 단계가 빠지기 쉬웠고,
+전파를 거치지 않은 재작성에는 아예 붙지 않았다. 본문 쓰기 경로는 이 모드 하나라(`body-rewrite.md`) 여기 두면 빠질 자리가 없다.
+
+- **반영한 이슈마다 대상 세션을 고르고 보낸다** — 고르기·메시지 꼴·받은 세션이 할 일은 `contract-change-notice.md`
+- **`--no-milestone` 이어도 보낸다** — 마일스톤 전파가 부른 재작성이 이 알림의 주된 자리다. 부른 쪽이 넘긴 결정 줄과 note 경로를 메시지에 싣는다
+- **묻지 않는다** — 받은 세션이 영향을 판정한다
+- **결과는 언제나 한 줄** — 보냈으면 대상, 없으면 `세션 알림 : 작업 중인 세션 없음`, 도구가 없으면 그 사실. 이 줄이 출력(6)에 없으면 이 단계를 건너뛴 것이다
+- 반영하지 않은 이슈(거부·실패·이슈별로 고르기에서 뺀 것)의 세션에는 보내지 않는다 — 본문이 안 바뀌었다
 
 ### 마일스톤 쪽으로 잇는다
 
@@ -222,7 +235,8 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
    - **반영 전에 내용이 바뀌면 화면을 다시 만들어 다시 묻는다** — 앞 화면의 승인을 바뀐 내용에 쓰지 않는다.
      번복이 여러 번이면 마지막 지시로 만든 화면만 묻는다
 5. **반영** — 이슈마다 절차 4. 한 이슈가 실패해도 나머지는 반영하고, 끝에 실패한 이슈와 사유를 모아 알린다
-6. **출력** — 이슈마다 URL + 반영한 수치 한 줄. 고르지 않아 건너뛴 이슈도 한 줄로 적는다
+   - **반영한 이슈를 모아 절차 5 를 한 번 돈다** — 이슈마다 따로 돌면 세션 목록을 이슈 수만큼 다시 읽는다
+6. **출력** — 이슈마다 URL + 반영한 수치 한 줄. 고르지 않아 건너뛴 이슈도 한 줄로 적는다. 끝에 `세션 알림 :` 한 줄
 7. **마일스톤 쪽으로 잇는다 — 한 번만** — `### 마일스톤 쪽으로 잇는다` 를 반영한 이슈 전부를 모아 한 번 돈다.
    이슈마다 부르면 같은 note 를 이슈 수만큼 다시 고친다. 마일스톤이 서로 다른 이슈가 섞였으면 마일스톤마다 한 번
 

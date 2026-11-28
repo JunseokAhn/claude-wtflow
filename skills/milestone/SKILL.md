@@ -1,14 +1,14 @@
 ---
 name: milestone
 description: 여러 이슈에 걸친 마일스톤 note 작성·갱신 + 이슈 분할 생성. 페이로드·타입·에러코드를 ~/.claude/notes 에 한 벌로 두고 각 이슈의 plan 이 그 경로를 조립해 읽는다. "마일스톤 계획/여러 이슈로 쪼개줘" 요청에.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill, ListAgents, SendMessage
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill
 ---
 
 # /wtflow:milestone — 마일스톤 계약 문서
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지), `${CLAUDE_PLUGIN_ROOT}/references/note-lock.md`(note 쓰기·착수 표 게시의 동시 수정 방지)를 읽는다. `## 계약 변경 전파` 를 돌 때만 `${CLAUDE_PLUGIN_ROOT}/references/contract-change-notice.md`(작업 중 세션 알림)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응), `${CLAUDE_PLUGIN_ROOT}/references/note-format.md`(마일스톤 note 규격·상태 금지), `${CLAUDE_PLUGIN_ROOT}/references/note-lock.md`(note 쓰기·착수 표 게시의 동시 수정 방지)를 읽는다.**
 
 이슈는 "무엇/왜"의 짧은 메모여야 하는데(wtflow:issue 계약 4), 여러 이슈가 엮인 작업은 착수 전에
 페이로드·타입·에러코드·호출 순서까지 정해두게 된다. **그걸 적을 곳이 없어서 이슈가 비대해진다.**
@@ -348,19 +348,16 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
    - 넘기는 것 : 이슈별 바꿀 줄(옛 → 새), 닫힌 이슈의 정정 댓글에 쓸 이유(1 의 까닭), `변경 반영` 칸.
      `#<M> 이 맡음` 이 있으면 `#<M>` 에 더할 작업 항목·완료 조건 줄도 함께 — 그 이슈가 영향 표에 없었어도 대상에 넣는다
    - 확인·반영·닫힌 이슈 처리는 그 스킬이 한다(`### 여러 이슈를 한 번에`·`### 닫힌 이슈`) — **여기서 따로 묻지 않는다**
-   - note 경로·섹션 이름은 넘기지 않는다(계약 8a)
-4. **결과 보고** — 반영·건너뜀·실패 이슈를 한 줄씩. 분할 행이 바뀌었으면 착수 표를 다시 내고 게시한다(`### 설명에 게시`)
-5. **작업 중인 세션에 알린다** — 반영한 영향 이슈를 작업 중인 같은 PC 의 세션(세션 이름 `#<N>-…`)에만
-   바뀐 내용을 보낸다. 대상 고르기·메시지 꼴·받은 세션이 할 일은 `contract-change-notice.md` 가 갖는다.
-   묻지 않는다 — 받은 세션이 영향을 판정하고, 영향이 있으면 하던 Step 까지 끝낸 뒤 스스로 재플랜한다
-   - 3 에서 반영하지 않은 이슈(이슈별로 고르기에서 뺀 것)의 세션에는 보내지 않는다 — 본문이 안 바뀌었다
-   - 세션 메시지 도구가 없는 환경은 한 줄로 알리고 건너뛴다
+   - **세션 알림에 쓸 결정 줄(`이전 → 이후`)과 note 절대 경로도 함께 넘긴다** — 작업 중인 세션 알림은 그 재작성이
+     반영 직후 보낸다(그 스킬의 `### 작업 중인 세션에 알린다`). 이 절에는 알림 단계가 따로 없다
+   - note 경로·섹션 이름을 이슈 본문에 넣게 하지 않는다(계약 8a) — 경로는 세션 알림 메시지에만 실린다
+4. **결과 보고** — 반영·건너뜀·실패 이슈를 한 줄씩 + 그 재작성이 낸 `세션 알림 :` 줄을 그대로. 분할 행이 바뀌었으면 착수 표를 다시 내고 게시한다(`### 설명에 게시`)
 
 ### 이슈 재작성에서 불렸을 때
 
 `wtflow:issue` 가 마일스톤에 배정된 이슈를 다시 쓴 뒤 부른다(그 스킬의 `### 마일스톤 쪽으로 잇는다`). 받는 것은
 **반영한 이슈 번호 · 이슈별 바뀐 줄 · 옛 제목 → 새 제목(바꿨을 때) · 까닭**이다. 방향만 거꾸로일 뿐
-note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고치는 일은 위 1~5 그대로다.
+note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고치는 일은 위 1~4 그대로다.
 
 0. **note 와 대조한다** — 바뀐 줄의 `-` 쪽 옛 값과 옛 제목으로 note 를 찾는다. 위 2 와 같이 결정 이름이 아니라 옛 값으로 찾는다
    - **찾을 자리** : `이슈 분할` 표의 그 이슈 행(제목·선행 조건·후속 작업) · `공통 계약` · `결정` 아닌 본문 전체
@@ -377,9 +374,9 @@ note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고�
      마일스톤 계약이 모르는 사이 바뀐다
    - `건너뜀` 이면 note·착수 표·다른 이슈를 건드리지 않는다 — 이슈 본문과 note 가 어긋난 채로 남는다고 한 줄로 알린다
    - 영향 이슈가 있으면 4 의 일괄 재작성이 이슈별 diff 를 또 묻는다 — 이 확인은 note 만 승인한다
-4. **반영** — 1 의 결정 줄과 0 에서 찾은 note 줄을 락 안에서 쓴다(`note-lock.md`). 그 뒤 위 3·4·5 그대로 —
-   영향 이슈가 있으면 일괄 재작성, 제목·분할 행이 바뀌었으면 착수 표를 다시 게시, 반영한 영향 이슈의 세션에 알림.
-   **알림 대상에서 부른 이슈의 세션은 빠진다** — 자기 세션이다(`contract-change-notice.md`)
+4. **반영** — 1 의 결정 줄과 0 에서 찾은 note 줄을 락 안에서 쓴다(`note-lock.md`). 그 뒤 위 3·4 그대로 —
+   영향 이슈가 있으면 일괄 재작성(그 재작성이 영향 이슈의 세션에 알린다), 제목·분할 행이 바뀌었으면 착수 표를 다시 게시.
+   **부른 이슈의 세션은 처음 재작성이 이미 알림 대상을 골랐다** — 자기 세션이면 빠진다(`contract-change-notice.md`)
 
 ## 되묻기
 
