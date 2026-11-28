@@ -1,7 +1,7 @@
 ---
 name: next
 description: 번호 없이 남은 첫 작업 항목 하나를 wtflow:step 으로 진행(구현→검증→로컬 커밋 후 멈춤). 인자 --manual/--push/--no-test/--no-quiz. "다음 거 진행/다음 작업 해줘/이어서 하나만" 요청과, 스킬 밖 커밋 뒤 훅이 안내할 때 호출. 다중 Step 순회는 wtflow:auto.
-allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Read
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-mirror-state *), Bash(gh *), Bash(glab *), Bash(tea *), Read
 disable-model-invocation: false
 ---
 

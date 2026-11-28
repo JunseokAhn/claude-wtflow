@@ -25,6 +25,8 @@ allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Ba
 
 ## 계약 (보장되어야 하는 것)
 
+**셸 명령은 `worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이. 워크트리에 격리된 세션은 그 밖의 꼴을 실행 전에 거부한다.
+
 1. **사실 수집 (날조 금지가 최우선)** — 다음 출처에서만 내용을 채운다:
    - `git log <범위> --pretty` : 커밋 = 작업항목(Step). 커밋 해시·subject 그대로 사용
    - `git diff --stat <범위>` / `--name-status` / 본문 diff : 최종 설계 개요의 신규·삭제·변경 판정(`design-overview.md` 의 `## diff 에서 구역별 변경을 뽑는 법`)
