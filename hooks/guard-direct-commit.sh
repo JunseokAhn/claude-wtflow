@@ -117,21 +117,12 @@ $(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch
 EOF
 
 # ── 2단계 : 최상단 mirror 를 tip 으로 끌어올린다 ────────────────────────────────────────
-# 최상단 mirror = HEAD 의 조상 중 HEAD 에 가장 가까운 것 — 이름 sort 도 커밋 시각도 아니다.
-# 시각은 같은 초에 난 커밋들을 구분하지 못하고, 이름은 Step 번호라 커밋 순서와 다를 수 있다.
-top=''; top_gap=-1
-while read -r ref; do
-  [ -n "$ref" ] || continue
-  git -C "$target" merge-base --is-ancestor "$ref" HEAD 2>/dev/null || continue
-  gap=$(git -C "$target" rev-list --count "$ref..HEAD" 2>/dev/null) || continue
-  # 같은 커밋을 가리키는 mirror 가 둘이면 번호가 큰 쪽(나중 Step)을 고른다
-  if [ "$top_gap" -lt 0 ] || [ "$gap" -lt "$top_gap" ] ||
-     { [ "$gap" -eq "$top_gap" ] && [ "$ref" \> "$top" ]; }; then
-    top=$ref; top_gap=$gap
-  fi
-done <<EOF
-$(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch}-[0-9][0-9][0-9]" 2>/dev/null)
-EOF
+# 최상단 mirror 판정은 wtflow-mirror-state 가 갖는다 — step·progress 스킬도 같은 스크립트를 부른다.
+# 판정이 두 벌이면 한쪽만 고쳐 어긋난다. 1단계가 머지했으면 그 뒤 상태로 다시 본다.
+state_script="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/scripts/wtflow-mirror-state"
+[ -x "$state_script" ] || exit 0           # 스크립트 없음 → fail-open
+top=$("$state_script" -C "$target" "$branch" 2>/dev/null | sed -n 's/^top	//p')
+[ "$top" = "-" ] && top=''
 
 if [ -z "$top" ]; then
   note "작업 브랜치 ${branch} 에 커밋했는데 이 커밋에 닿는 mirror 분기가 없습니다. Step 분기는 /wtflow:step 이 만듭니다 — 다음 작업 항목이면 /wtflow:next 로 진행하세요(그 Step 분기가 이 커밋을 포함해 생깁니다)."

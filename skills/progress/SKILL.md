@@ -1,7 +1,7 @@
 ---
 name: progress
 description: 워크트리 작업의 Step 진행 현황을 표로 출력(읽기 전용). 이슈(호스트·로컬 L<N>) 본문 체크리스트 + mirror 분기로 판정. 사용자 호출 + wtflow:step/auto가 매 커밋 후 자율 호출.
-allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *)
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-mirror-state *), Bash(gh *), Bash(glab *), Bash(tea *)
 disable-model-invocation: false
 ---
 
@@ -36,6 +36,8 @@ disable-model-invocation: false
 
 ## 절차
 
+**셸 명령은 `worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이. 워크트리에 격리된 세션은 그 밖의 꼴을 실행 전에 거부한다.
+
 1. **워크트리 확인** — `git rev-parse --show-toplevel` + `git worktree list`. main 워킹트리면 경고만 하고 진행(워크트리 전용은 아니다 — `-N` 만으로도 동작).
 2. **accumulator 확정 + 이슈 번호** — `-a` 우선. 없으면 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지). **`/#` 뒤 이슈 번호(`42`·`L3`)** 가 대상 이슈다(`-N` 이 있으면 우선). accumulator 도 `-N` 도 못 구하면 표 없이 한 줄 안내 후 종료.
    - **accumulator 가 `/+<slug>` 면 표 없이 이전 안내 한 줄 후 종료** — 예전 이슈 없는 작업이다(`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
@@ -43,8 +45,9 @@ disable-model-invocation: false
 3. **작업 항목 확보** — 이슈 본문 조회(명령·본문 필드 이름은 `host-adapter.md` 의 `## 이슈 명령 대응` — `L<N>` 이면 로컬 열). 못 읽으면 사유 한 줄 안내 후 종료
    - `작업 항목`(또는 `작업 계획`) 섹션 **안의** 체크리스트를 순서대로 추출. 각 항목: 순번(=Step)·텍스트·체크 여부. 섹션이 없으면 표 대상 없음, 한 줄 안내 후 종료
    - ⚠️ **mirror 만으로 이슈 항목을 지어내지 않는다.** 본문을 못 읽으면 종료지, 커밋 제목으로 대체하지 않는다
-5. **mirror 분기 Step 귀속** — `git branch --list '<accumulator>-[0-9][0-9][0-9]'`. 각 분기의 번호=Step, tip=그 Step 의 최신 커밋(`%h %s`). mirror 가 있는 Step = 파악된 Step.
-6. **미분류 커밋 판정** — base 산정(`git merge-base HEAD origin/develop`, 없으면 develop→main) 후 `<base>..HEAD` 커밋 중 **어떤 mirror tip 의 조상도 아닌** 것(`merge-base --is-ancestor` 로 각 mirror 판정, 전부 실패면 미분류). 불변식 유지 시 0개.
+5. **mirror 분기 Step 귀속** — `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-mirror-state '<accumulator>'` 한 줄. `mirror` 줄마다 번호=Step, 해시·제목=그 Step 의 최신 커밋. mirror 가 있는 Step = 파악된 Step.
+   - mirror 마다 git 을 따로 잇지 않는다 — 격리 세션이 그 체인을 거부한다(`worktree-discipline.md` 의 `### 격리 세션의 셸 명령`)
+6. **미분류 커밋 판정** — 같은 출력의 `unclassified` 줄. 기본 브랜치와의 merge-base 부터 HEAD 까지 커밋 중 **어떤 mirror tip 에서도 닿지 않는** 것이다. 불변식 유지 시 0개. `base` 가 `-` 면 판정 불가 — 미분류 없음으로 본다.
 7. **미귀속 작업 + 활성 Step 산정** — `git status --porcelain` + 6번 결과.
    - **미귀속 작업 있음** = dirty **또는** 미분류 커밋 ≥1
    - **활성 Step** = ① `--step` 명시값 → ② 파악된 Step 중 **미완료 최고 번호**(진행하던 Step 이어감) → ③ 첫 ⬜ 대기 Step(새로 시작). 전부 없으면 활성 Step 없음

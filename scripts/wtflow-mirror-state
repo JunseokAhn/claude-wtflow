@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# wtflow-mirror-state — accumulator 의 mirror 분기 상태를 한 번에 낸다. 읽기만 한다.
+#
+# 사용법: wtflow-mirror-state [-C <경로>] [<accumulator>]
+#
+#   -C <경로>        그 워킹트리 기준으로 본다 (훅처럼 남의 워킹트리를 볼 때). 기본은 현재 디렉토리
+#   <accumulator>    `<prefix>/#<N>-<slug>`. 생략하면 그 워킹트리의 현재 브랜치
+#
+# 출력 — 한 줄에 하나, 칸은 탭으로 나눈다:
+#
+#   accumulator  <이름>
+#   head         <짧은 해시>
+#   base         <짧은 해시>    기본 브랜치(origin/develop → develop → origin/main → main)와의 merge-base. 못 찾으면 -
+#   mirror       <NNN>  <브랜치>  <짧은 해시>  <관계>  <제목>
+#   top          <브랜치>       HEAD 의 조상(또는 HEAD 자신)인 mirror 중 HEAD 에 가장 가까운 것. 없으면 -
+#   unclassified <짧은 해시>  <제목>   base..HEAD 중 어느 mirror tip 에서도 닿지 않는 커밋
+#
+#   <관계>  same      tip = HEAD
+#           behind    tip 이 HEAD 의 조상 — FF-전진 대상
+#           ahead     HEAD 가 tip 의 조상 — HEAD 에 없는 커밋이 mirror 에 있다
+#           diverged  어느 쪽도 조상이 아님
+#
+# 왜 스크립트인가 — 이 판정은 mirror 마다 git 을 여러 번 부른다. 워크트리에 격리된 세션은 그런
+# 체인을 실행 전에 거부해서(worktree-discipline.md 의 `### 격리 세션의 셸 명령`), 스킬이 모델에게
+# 조립을 맡기면 매번 거부 → 재시도가 났다. 스크립트 안의 git 호출은 그 검사를 받지 않는다.
+#
+# 최상단은 이름 sort 도 커밋 시각도 아니다 — Step 번호는 커밋 순서와 다를 수 있고, 시각은 같은
+# 초에 난 커밋을 구분하지 못한다. 같은 커밋을 가리키는 mirror 가 둘이면 번호가 큰 쪽(나중 Step).
+#
+# 종료 코드 : 0 정상 · 2 사용법·git 저장소 아님 · 3 accumulator 가 아님
+set -u
+
+dir=.
+if [ "${1:-}" = "-C" ]; then
+  [ -n "${2:-}" ] || { echo "사용법: wtflow-mirror-state [-C <경로>] [<accumulator>]" >&2; exit 2; }
+  dir=$2
+  shift 2
+fi
+
+g() { git -C "$dir" "$@"; }
+
+g rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "git 저장소가 아닙니다: $dir" >&2; exit 2; }
+
+acc=${1:-}
+if [ -z "$acc" ]; then
+  acc=$(g symbolic-ref --quiet --short HEAD 2>/dev/null) || { echo "브랜치가 아닙니다(detached HEAD)" >&2; exit 3; }
+fi
+case "$acc" in
+  */\#*|*/+*) ;;
+  *) echo "accumulator 가 아닙니다: $acc" >&2; exit 3 ;;
+esac
+printf '%s' "$acc" | grep -Eq -- '-([0-9]{3}|squash)$' && { echo "accumulator 가 아닙니다(mirror·스쿼시): $acc" >&2; exit 3; }
+
+head=$(g rev-parse --verify --quiet "refs/heads/$acc^{commit}") || { echo "브랜치를 못 찾습니다: $acc" >&2; exit 3; }
+
+base=''
+for b in origin/develop develop origin/main main; do
+  g rev-parse --verify --quiet "$b^{commit}" >/dev/null || continue
+  base=$(g merge-base "$head" "$b" 2>/dev/null) && break
+  base=''
+done
+
+printf 'accumulator\t%s\n' "$acc"
+printf 'head\t%s\n' "$(g rev-parse --short "$head")"
+if [ -n "$base" ]; then printf 'base\t%s\n' "$(g rev-parse --short "$base")"; else printf 'base\t-\n'; fi
+
+top=''; top_gap=-1; tips=''
+while read -r ref; do
+  [ -n "$ref" ] || continue
+  sha=$(g rev-parse "$ref") || continue
+  tips="$tips $sha"
+  if [ "$sha" = "$head" ]; then
+    rel=same
+  elif g merge-base --is-ancestor "$sha" "$head" 2>/dev/null; then
+    rel=behind
+  elif g merge-base --is-ancestor "$head" "$sha" 2>/dev/null; then
+    rel=ahead
+  else
+    rel=diverged
+  fi
+  if [ "$rel" = same ] || [ "$rel" = behind ]; then
+    gap=$(g rev-list --count "$sha..$head" 2>/dev/null) || gap=''
+    if [ -n "$gap" ]; then
+      if [ "$top_gap" -lt 0 ] || [ "$gap" -lt "$top_gap" ] ||
+         { [ "$gap" -eq "$top_gap" ] && [ "$ref" \> "$top" ]; }; then
+        top=$ref; top_gap=$gap
+      fi
+    fi
+  fi
+  printf 'mirror\t%s\t%s\t%s\t%s\t%s\n' "${ref##*-}" "$ref" "$(g rev-parse --short "$sha")" "$rel" "$(g log -1 --format=%s "$sha")"
+done <<EOF
+$(g for-each-ref --format='%(refname:short)' "refs/heads/${acc}-[0-9][0-9][0-9]" 2>/dev/null)
+EOF
+
+printf 'top\t%s\n' "${top:--}"
+
+if [ -n "$base" ]; then
+  # shellcheck disable=SC2086 — tips 는 해시 목록이라 단어 분리가 의도다
+  g log --format='unclassified%x09%h%x09%s' "$base..$head" ${tips:+--not $tips} 2>/dev/null
+fi
+exit 0
