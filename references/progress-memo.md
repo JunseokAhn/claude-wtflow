@@ -15,6 +15,16 @@
 
 - **`git config` 에 적지 않는다** — `branch.<b>.*` 는 공용 `.git/config` 에 쓰여서, 워크트리에 격리된 세션은 그 쓰기를 거부당한다.
   plan 계약 9 와 step 계약 6 은 둘 다 워크트리에 들어간 뒤에 돈다
+- **읽고 쓰는 것은 `scripts/wtflow-memo` 한 줄로만 한다** — 경로를 명령 안에서 조립하지 않는다.
+  격리 세션은 `"$(git rev-parse --absolute-git-dir)/wtflow-memo"` 처럼 git 을 끼운 명령을 「검증할 수 없다」 며 실행 전에 거부한다(#99).
+  위치 탓이 아니다 — 같은 파일이라도 경로를 글자로 적은 쓰기는 통과한다
+
+  ```
+  ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=3 tasks="1=0 2=2 3=0"   # 그 키 줄만 바꾼다
+  ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo add done 2                         # 번호 목록에 더한다 — 이미 있으면 건너뜀
+  ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo unset milestone                    # 그 키 줄을 지운다
+  ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo show                               # 그대로 찍는다
+  ```
 - **워크트리마다 따로다** — 다른 워크트리·메인 체크아웃은 읽지 않는다. git 이 추적하지 않아 커밋에 섞이지 않는다
 - **정리할 것이 따로 없다** — 워크트리를 지우면(`git worktree remove`·`wtflow-clean`) 그 디렉토리와 함께 사라진다
 - 작업 이름 `wtflowTitle` 은 이 파일이 아니라 `git config "branch.<accumulator>.wtflowTitle"` 에 둔다 — plan 계약 4 가
@@ -36,7 +46,7 @@ done=1
 | `tasks` | Step 마다 예정 커밋 수(`Na` 하위 작업 수) — `<Step>=<수>` 를 공백으로 | plan 계약 9 | 예정 수 1 로 |
 | `done` | 닫은 Step 번호 — 공백으로 | step 계약 6 | 전부 진행 중으로 |
 
-- **키는 한 번씩만 나온다** — 쓸 때는 그 키의 줄을 바꾸고 나머지 줄은 그대로 둔다. 파일이 없으면 만든다
+- **키는 한 번씩만 나온다** — 쓸 때는 그 키의 줄을 바꾸고 나머지 줄은 그대로 둔다. 파일이 없으면 만든다 — `wtflow-memo` 가 이렇게 쓴다
 - **`tasks` 의 0 은 하위 작업이 없다는 뜻이다** — 그 Step 은 커밋 하나짜리라 예정 수를 1 로 본다(`Task 1/1`)
 - **`done` 은 번호 목록이다** — Step 을 번호 순서와 다르게 닫을 수 있다(`wtflow:step` 의 `## mirror 불변식`). 이미 있는 번호는 다시 넣지 않는다
 - **마일스톤 표기는 모든 호스트에서 `%` 다** — GitLab 의 마일스톤 참조 표기를 빌린다. GitHub 에는 공식 표기가 없다.
