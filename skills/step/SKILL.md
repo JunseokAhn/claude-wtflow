@@ -1,7 +1,7 @@
 ---
 name: step
 description: 작업 항목 하나(Step N)를 구현→검증→로컬 커밋하고 멈춘다 + accumulator-Step 분기·체크박스 동기화. 인자 <N>/--manual/--push/--no-test/--no-quiz. "N번 작업 진행/이 항목 마무리해서 커밋" 요청과, 대화 중 한 작업 항목을 다 짰을 때 "커밋할까요?" 묻지 말고 모델이 자율 호출(마지막 작업 항목을 닫으면 브리핑·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto 가 이 스킬을 반복 호출한다.
-allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-mirror-state *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
 disable-model-invocation: false
 ---
 
@@ -220,7 +220,11 @@ mirror 는 **작업단위별 로컬 북마크**일 뿐이다. 최종 산출은 �
 
 **mirror 가 HEAD 보다 앞서거나 갈라져 있으면 그 훅이 먼저 흡수한다**(FF 아니면 머지). 이 스킬의 커밋은 센티넬 때문에 훅을 건너뛰므로, 그 상태를 만나면 **여기서 직접 같은 순서로 처리한다** — 앞서 있으면 `merge --ff-only <mirror>`, 갈라졌으면 `merge --no-ff <mirror>` 뒤 계약 4 의 FF-전진. 충돌이 나면 `merge --abort` 로 되돌리고 중단·보고한다. **rebase·reset·amend 로 맞추지 않는다**(계약 3).
 
-**"최상단" 은 번호가 아니라 최근성(ancestry)으로.** Step 은 작업 항목 번호라 커밋 순서와 다를 수 있다(Step 6 을 Step 4 보다 먼저 커밋 → `-006` 이 `-004` 보다 옛 커밋). 최상단 = **HEAD 의 직계 조상 중 가장 최근 tip 을 가진 mirror**. `git for-each-ref`·`merge-base --is-ancestor` 로 판정 — ⚠️ `git branch --list` 의 `+`(다른 워크트리 체크아웃) 마커가 섞여 이름 `sort|tail` 은 틀린다. **손 sort 말고 ancestry 로.**
+**"최상단" 은 번호가 아니라 최근성(ancestry)으로.** Step 은 작업 항목 번호라 커밋 순서와 다를 수 있다(Step 6 을 Step 4 보다 먼저 커밋 → `-006` 이 `-004` 보다 옛 커밋). 최상단 = **HEAD 의 직계 조상 중 가장 최근 tip 을 가진 mirror**. ⚠️ `git branch --list` 의 `+`(다른 워크트리 체크아웃) 마커가 섞여 이름 `sort|tail` 은 틀린다. **손 sort 말고 ancestry 로.**
+
+**판정은 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-mirror-state` 한 줄로 한다** — mirror 마다 `for-each-ref`·`merge-base --is-ancestor` 를 직접 잇지 않는다. 워크트리에 격리된 세션은 그 체인을 실행 전에 거부한다(`worktree-discipline.md` 의 `### 격리 세션의 셸 명령`).
+- `top` 줄 = 최상단 mirror — 계약 4 의 FF-전진 대상. `-` 면 이 커밋에 닿는 mirror 가 없다
+- `mirror` 줄의 관계 칸 — `ahead` 면 위 문단의 `merge --ff-only`, `diverged` 면 `merge --no-ff` 로 먼저 흡수한다. `behind`·`same` 은 손댈 것 없음
 
 → 라벨 번호와 tip 최신도가 어긋나 보이는 건 정상·무해. non-FF(별개 갈래)면 drift 의심 → 중단·보고.
 
