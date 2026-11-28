@@ -635,7 +635,7 @@ target_wt=$(wt_lines | awk -F'\t' -v n="$issue_num" -v tb="$target_branch" '
 # 삭제로 사라질 작업의 최신 커밋(tip)을 구해, '#' 마커 분기가 그보다 뒤처져 있으면
 # 삭제 전에 tip 으로 올려(fast-forward) 최종 작업물을 마커에 보존한다.
 # 갈라져(diverged) 있거나 마커가 더 앞서면 안전상 건드리지 않는다.
-marker_branch=""; marker_action=""; tip_ref=""; tip_commit=""
+marker_branch=""; marker_action=""; tip_ref=""; tip_commit=""; tip_no_mirror=""
 # tip = 삭제될 이슈 브랜치들 중 가장 앞선 커밋 (마커 정렬·--merge 공용)
 while IFS= read -r b; do
   [ -n "$b" ] || continue
@@ -664,8 +664,14 @@ if [ -n "$issue_num" ]; then
 fi
 if [ -n "$marker_branch" ]; then
   marker_commit=$(git -C "$main_top" rev-parse --verify -q "refs/heads/$marker_branch" || true)
-  if [ -z "$tip_commit" ] || [ -z "$marker_commit" ]; then
+  if [ -z "$marker_commit" ]; then
     marker_action=""
+  elif [ -z "$tip_commit" ]; then
+    # 미러가 없다 → Step 분기 없이 작업 브랜치에만 커밋한 작업이다. 작업 브랜치 끝이 곧 작업 끝이다(#105).
+    # 비워 두면 --merge 가 "머지할 작업 tip 이 없습니다" 로 멈춘다.
+    tip_commit="$marker_commit"; tip_ref="$marker_branch"
+    marker_action="already"
+    tip_no_mirror=1
   elif [ "$marker_commit" = "$tip_commit" ]; then
     marker_action="already"   # 이미 최상단
   elif git -C "$main_top" merge-base --is-ancestor "$marker_commit" "$tip_commit" 2>/dev/null; then
@@ -686,6 +692,12 @@ merge_ref=""; merge_wt=""; merge_block=""
 if [ "$merge" = 1 ]; then
   resolve_merge_target
   [ -n "$merge_block" ] || [ -n "$tip_commit" ] || merge_block="머지할 작업 tip 이 없습니다"
+  # 미러 없는 작업 브랜치가 기본 브랜치보다 앞선 커밋이 없으면 합칠 것이 없다. 그대로 머지하면
+  # 아무것도 안 바뀌는데 "✓ 머지" 로 보고하고 브랜치를 지운다 — 멈추고 브랜치를 남긴다.
+  if [ -z "$merge_block" ] && [ "$tip_no_mirror" = 1 ] \
+     && git -C "$main_top" merge-base --is-ancestor "$tip_commit" "refs/heads/$merge_ref" 2>/dev/null; then
+    merge_block="머지할 커밋이 없습니다 — $tip_ref 에 $merge_ref 보다 앞선 커밋이 없습니다"
+  fi
   [ -n "$merge_block" ] || [ "$no_sync" = 1 ] || resolve_merge_sync
 fi
 
