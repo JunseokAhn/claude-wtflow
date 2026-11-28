@@ -1,7 +1,7 @@
 ---
 name: plan
 description: 워크트리·분기 셋업 + 계획 note 로드(읽기 전용) + Step 작업계획 출력. 이슈번호(호스트 42 · 로컬 L3)로 시작하고, 작업 설명만 주면 wtflow:issue 로 이슈부터 만든 뒤 잇는다. 인자 -b/-p/-r. "이슈 N 작업 시작/plan", "이거 작업 시작" 요청에. 사용자만 호출.
-allowed-tools: Bash(git *), Bash(rsync *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
+allowed-tools: Bash(git *), Bash(rsync *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
 disable-model-invocation: true
 ---
 
@@ -206,8 +206,10 @@ disable-model-invocation: true
    - **재플랜에서는 이미 있는 조건을 다시 본다**(`plan-replan.md`) — 새로 고르지 않는다
 
    **답을 받은 뒤 확정한 계획을 진행 메모에 적는다** — 마일스톤 표기, Step 수, Step 마다 고른 `Na` 개수.
-   힌트 줄이 네트워크 없이 이 값을 읽는다. 자리·형식·값의 출처는 `/Users/guru/github/claude-wtflow/references/progress-memo.md`. 묻지 않는다
-   - **`git config` 에 적지 않는다** — 워크트리에 들어간 뒤라 공용 `.git/config` 쓰기가 막힌다. 워크트리의 git 디렉토리 안 파일에 쓴다
+   힌트 줄이 네트워크 없이 이 값을 읽는다. 자리·형식·값의 출처는 `${CLAUDE_PLUGIN_ROOT}/references/progress-memo.md`. 묻지 않는다
+   - **`wtflow-memo` 한 줄로 쓴다** — `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=<수> tasks="<Step>=<수> …"`(마일스톤이 있으면 `milestone=%<식별자>` 도 같은 줄에).
+     경로를 `$(git rev-parse …)` 로 조립하면 격리 세션이 명령째 거부한다
+   - **`git config` 에 적지 않는다** — 워크트리에 들어간 뒤라 공용 `.git/config` 쓰기가 막힌다
    - **§9 커밋 경계를 건너뛰었어도 적는다** — Step 표가 확정된 자리가 여기다
    - 실패해도 계획은 그대로다 — 이유 한 줄
 

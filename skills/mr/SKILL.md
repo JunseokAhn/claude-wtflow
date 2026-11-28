@@ -1,7 +1,7 @@
 ---
 name: mr
 description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다 + 이미 열린 MR 의 본문을 재작성한다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 브리핑 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
-allowed-tools: Bash(glab *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
+allowed-tools: Bash(glab *), Bash(gh *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
 disable-model-invocation: true
 ---
 
@@ -214,6 +214,16 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 
     - **N 이 마지막 작업 항목이면 `--step` 을 빼라고 알리고 멈춘다** — 전체 MR 과 같은데 이슈 연결·정리만 빠진다
     - 이미 열린 MR 확인(계약 4)·force-push 금지(계약 3)는 그대로 — 대상이 `-00N` 일 뿐이다
+
+14. **남은 작업 항목을 먼저 본다 — 실행은 계약 1 앞** — 번호는 뒤지만 push 하기 전에 돈다. 이슈 작업이면
+    이슈 본문 `작업 항목` 체크리스트를 읽는다(명령은 `host-adapter.md` 의 `## 이슈 명령 대응`). 묻지 않는다
+    - **읽은 체크리스트로 진행 메모를 다시 맞춘다** — `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=<항목 수> done="<- [x] 인 번호 …>"`.
+      다른 세션이 이슈에 작업 항목을 더하면 메모가 낡아 힌트 줄이 이 명령을 안내한다(#99)
+    - **`--step` 이 없는데 `- [ ]` 가 남았으면 MR 을 만들지 않고 멈춘다** — 남은 항목 번호·이름과 다음 명령을 알린다.
+      다음 명령은 `/wtflow:next`(남은 항목 진행)와, 닫은 항목까지만 올리려면 `/wtflow:mr --step <닫은 마지막 번호>`(계약 13)
+    - `--step <N>` 이면 N 이후 항목이 남는 것이 정상이라 멈추지 않는다 — 메모만 맞춘다
+    - 이슈를 못 읽으면 이유 한 줄을 알리고 그대로 진행한다 — 남은 항목을 확인하지 못했다는 사실을 함께 적는다
+    - 체크리스트가 없는 이슈면 확인할 것이 없어 그대로 진행한다
 
 ## 재작성 모드 (`--rewrite`)
 

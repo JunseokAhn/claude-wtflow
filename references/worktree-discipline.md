@@ -39,7 +39,7 @@ This session is isolated in the worktree <경로>, but this command is too compl
 - **공유 체크아웃을 향한 명령은 우회로가 없다** — 다른 워킹트리를 향한 `git -C` 는 `!` 로 실행해도 거부된다.
   그 일은 스크립트·훅에 맡기거나, 사용자에게 Claude Code 밖 터미널 명령을 준다(`wtflow:step` 계약 4)
 - **Write·Edit 도구도 공유 체크아웃 경로를 거부한다** — 워크트리 git 디렉토리 안 파일(`progress-memo.md` 의 진행 메모)은
-  셸 리디렉션 한 줄로 쓴다 — `printf '<내용>' > <git-dir>/wtflow-memo`
+  `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set <키>=<값>` 한 줄로 쓴다. `printf … >` 는 파일을 통째로 덮어 다른 키 줄이 지워진다
 - 이 규칙은 **워크트리에 격리된 세션**에 걸린다 — 메인 체크아웃에서 도는 단계(`wtflow:plan` 의 워크트리 생성 전)는 해당 없다
 
 ## 커밋 단위 = 태스크 / 분기(Step) = 작업 항목
