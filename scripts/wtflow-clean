@@ -664,8 +664,13 @@ if [ -n "$issue_num" ]; then
 fi
 if [ -n "$marker_branch" ]; then
   marker_commit=$(git -C "$main_top" rev-parse --verify -q "refs/heads/$marker_branch" || true)
-  if [ -z "$tip_commit" ] || [ -z "$marker_commit" ]; then
+  if [ -z "$marker_commit" ]; then
     marker_action=""
+  elif [ -z "$tip_commit" ]; then
+    # 미러가 없다 → Step 분기 없이 작업 브랜치에만 커밋한 작업이다. 작업 브랜치 끝이 곧 작업 끝이다(#105).
+    # 비워 두면 --merge 가 "머지할 작업 tip 이 없습니다" 로 멈춘다.
+    tip_commit="$marker_commit"; tip_ref="$marker_branch"
+    marker_action="already"
   elif [ "$marker_commit" = "$tip_commit" ]; then
     marker_action="already"   # 이미 최상단
   elif git -C "$main_top" merge-base --is-ancestor "$marker_commit" "$tip_commit" 2>/dev/null; then
