@@ -23,8 +23,8 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
   /wtflow:next       남은 첫 작업 항목 하나를 구현·검증·커밋
   /wtflow:auto       작업계획을 태스크단위로 전부 실행 및 단위별 커밋
 
-  /wtflow:progress   진행 현황 표 출력
-  /wtflow:briefing   작업결과를 문서형태로 정리
+  /wtflow:briefing   작업 중 맥락 다시 잡기 (한 것 · 정한 이유 · 다음 항목 · 남은 항목)
+  /wtflow:summary    작업을 마친 뒤 결과를 문서형태로 정리 (--mr : MR 본문)
 
   /wtflow:merge      워크트리 충돌시 해소 (--local : MR 없이 로컬 develop 에 합친 뒤 정리, --close : 이슈도 닫기)
   /wtflow:squash     커밋 이력을 고른 단위로 접어 별도 브랜치로 (원본 보존)
