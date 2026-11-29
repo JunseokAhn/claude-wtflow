@@ -13,7 +13,7 @@ description: >-
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약)·`contract-carry-over.md`(닫기 전 계약 반영), 이슈를 닫았으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약), 이슈를 닫았으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 작업이 길어지면 기본 브랜치가 앞서 나가 충돌이 쌓인다. 그걸 **MR 을 열기 전에** 작업 브랜치 쪽에서
 해소해 둔다. `/wtflow:mr` 과 방향이 반대다:
@@ -145,14 +145,9 @@ description: >-
    git rev-parse HEAD                               # 작업 tip — 머지 판정에 쓴다
    git branch --list '<accumulator>-[0-9][0-9][0-9]'   # --close 면 — 커밋된 Step (스크립트가 지우기 전에)
    git log --reverse --format=%cs '<기본브랜치>..<accumulator>'   # --close 면 — 첫 줄이 첫 커밋 날짜 (계약 9)
-   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo show   # --close 면 — contract_carry 가 없으면 닫기 전 계약 반영 (아래)
    ExitWorktree({ action: "keep" })
    ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-clean '<accumulator>' -M -y
    ```
-
-   - **`--close` 면 워크트리를 나가기 전에 닫기 전 계약 반영을 돈다**(`${CLAUDE_PLUGIN_ROOT}/references/contract-carry-over.md`) —
-     진행 메모에 `contract_carry=done` 이 있으면 건너뛴다(마지막 작업 항목을 닫은 `wtflow:step` 이 이미 물었다).
-     나간 뒤에는 이 작업의 diff 와 메모가 워크트리와 함께 지워져 찾을 자리가 없다. 반영 여부는 머지·닫기를 막지 않는다
 
    | 계약 | `--local` 에서 |
    |---|---|
