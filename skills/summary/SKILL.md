@@ -100,7 +100,7 @@ allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Ba
 <번호 매긴 최종 결정 5~7개>
 
 ## 9. 오픈 이슈 / 비고
-<후속·미해결·범위 밖으로 분리한 것>
+<후속·미해결·범위 밖으로 분리한 것 — 다른 이슈로 넘길 변경이면 줄 끝에 `→ #<M>` (맡을 이슈가 없으면 `→ 새 이슈`). 질문은 부른 쪽이 낸다(handoff-changes.md)>
 ```
 
 ### MR description 압축본 (`--mr`)

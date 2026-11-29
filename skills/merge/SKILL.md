@@ -13,7 +13,7 @@ description: >-
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약), 이슈를 닫았으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. `--close` 를 받았을 때만 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)와 `body-rewrite.md`(체크박스 한 줄 켜기의 훅 계약), 이슈를 닫았으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다. `--local` 보고에 다른 이슈로 넘길 변경이 남으면 `handoff-changes.md`(기준·질문 꼴)를 읽는다.**
 
 작업이 길어지면 기본 브랜치가 앞서 나가 충돌이 쌓인다. 그걸 **MR 을 열기 전에** 작업 브랜치 쪽에서
 해소해 둔다. `/wtflow:mr` 과 방향이 반대다:
@@ -310,5 +310,7 @@ description: >-
 
 **`--local` 이면 보고가 다르다** — 스크립트 출력 원문 / 계약 8 의 판정 결과 한 줄 / push 안 됨 명시 /
 `--close` 면 켠 작업 항목과 그 근거(커밋 hash) / 닫은 이슈 번호와 기록한 날짜, 또는 남은 줄과 닫지 않은 이유(계약 9).
+**보고 뒤에 다른 이슈로 넘길 변경이 남았으면 산문으로 안내하지 않고 묻는다** — 기준·질문 꼴·반영 경로는 `${CLAUDE_PLUGIN_ROOT}/references/handoff-changes.md`.
+머지가 들어간 뒤에만 묻는다 — 「tip 이 안 들어감」 이면 작업이 안 끝났다.
 위 다음 단계 블록은 내지 않는다 — MR 로 갈 작업이 아니다. 충돌을 풀고 다시 합쳤으면 그 머지 커밋과
 충돌 해소 내용을 함께 적는다.
