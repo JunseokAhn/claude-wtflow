@@ -24,7 +24,7 @@ disable-model-invocation: true
 | **작업 항목 (진실원)** | 호스트 이슈 본문 체크리스트 | `.claude/issues/L3.md` 체크리스트 |
 
 - **accumulator 이름이 유일한 입력이다.** `/#` 뒤 번호가 이슈를 정하고, 어디서 읽는지는 번호 꼴이 정한다
-  (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·progress·auto 도 똑같이 쓴다
+  (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·briefing·auto 도 똑같이 쓴다
 - **이슈가 없으면 먼저 만든다** — 인자가 문장이면 `/wtflow:issue` 로 넘긴다(`## 호출`). 이슈 없는 워크트리는 없다
 - **`/+<slug>` 워크트리는 예전 이슈 없는 작업이다** — 계약 2 에서 만나면 이전을 안내하고 멈춘다
   (`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)

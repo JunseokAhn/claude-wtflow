@@ -189,7 +189,7 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
 ## 비고
 
 - 스쿼시 브랜치는 origin 에 push 하지 않는다 — 올리는 것은 `/wtflow:mr` 하나다
-- 접은 뒤에도 `wtflow:progress` 의 Step 표는 **원본 mirror** 로 읽는다. 스쿼시 브랜치는
+- 접은 뒤에도 Step 진행(`wtflow:briefing`·힌트 줄)은 **원본 mirror** 로 읽는다. 스쿼시 브랜치는
   진행 상태의 근거가 아니다 — 리뷰용 산출물이다
 - `wtflow-clean` 은 스쿼시 브랜치를 accumulator 로 세지 않는다(`-squash` 로 끝나는 이름을 제외)
 - **`wtflow-clean` 은 accumulator 와 함께 `-squash` 도 지운다** — 접힌 브랜치만 남으면
