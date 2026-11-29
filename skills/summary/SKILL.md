@@ -1,10 +1,10 @@
 ---
-name: briefing
-description: 완료·진행 작업을 커밋·diff 기반 구조화 브리핑으로 출력(읽기 전용, 날조 금지). 인자 --mr/--detail/--no-fence. "MR용/작업 브리핑" 요청에. 사용자 호출 + wtflow:auto 가 순회를 마칠 때·wtflow:step 이 마지막 작업 항목을 닫을 때 자율 호출, MR 본문이 필요한 자리에서는 --mr 로 자율 호출.
+name: summary
+description: 완료·진행 작업을 커밋·diff 기반 구조화 정리 문서로 출력(읽기 전용, 날조 금지). 인자 --mr/--detail/--no-fence. "MR용/작업 정리 문서" 요청에. 사용자 호출 + wtflow:auto 가 순회를 마칠 때·wtflow:step 이 마지막 작업 항목을 닫을 때 자율 호출, MR 본문이 필요한 자리에서는 --mr 로 자율 호출.
 allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(ls *), Bash(pwd *), Bash(grep *), Read, Glob, Grep
 ---
 
-# /wtflow:briefing — 작업 브리핑 생성
+# /wtflow:summary — 작업 정리 문서 생성
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
@@ -12,7 +12,7 @@ allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Ba
 
 ## 호출
 
-`/wtflow:briefing [<범위>] [-t <제목>] [--mr] [--no-table] [--detail] [--no-fence]`
+`/wtflow:summary [<범위>] [-t <제목>] [--mr] [--no-table] [--detail] [--no-fence]`
 
 - `<범위>` (선택): git revision 범위. 미지정 시 자동 추정
   - 워크트리면 `<accumulator base>..HEAD` (wtflow:step accumulator 또는 `origin/develop`/`origin/main` merge-base)
@@ -42,9 +42,9 @@ allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Ba
 
 4. **검증 섹션은 실제 실행한 것만** — 대화에서 실제로 돌린 검증(`tsc --noEmit`, `next lint`, 테스트)만 ✅로. 안 돌린 건 `[ ]`(예정)으로. 통과 안 한 걸 통과로 쓰지 않는다
 
-5. **출력만 — 파일 수정·커밋 안 함** — 브리핑 텍스트만 출력(read-only). 사용자가 원하면 별도로 저장
+5. **출력만 — 파일 수정·커밋 안 함** — 정리 문서 텍스트만 출력(read-only). 사용자가 원하면 별도로 저장
 
-6. **기본: 출력 전체를 한 코드펜스로 감싼다 (raw 복사 호환)** — 브리핑 출력 **전체**(제목·`##`/`###` 헤더·불릿·체크리스트·표 포함)를 **하나의 ` ````markdown ` 코드펜스(백틱 4개)**로 감싸서 낸다. 이유: 터미널이 마크다운을 렌더하면 복사 시 `##`·표·불릿 구조가 사라진 텍스트만 잡혀 MR·Notion 에서 깨진다. 전체를 펜스로 싸면 터미널이 **raw 마크다운 그대로** 보여줘, 통째로 긁어 붙이면 헤더·표·불릿이 전부 정상 렌더된다.
+6. **기본: 출력 전체를 한 코드펜스로 감싼다 (raw 복사 호환)** — 정리 문서 출력 **전체**(제목·`##`/`###` 헤더·불릿·체크리스트·표 포함)를 **하나의 ` ````markdown ` 코드펜스(백틱 4개)**로 감싸서 낸다. 이유: 터미널이 마크다운을 렌더하면 복사 시 `##`·표·불릿 구조가 사라진 텍스트만 잡혀 MR·Notion 에서 깨진다. 전체를 펜스로 싸면 터미널이 **raw 마크다운 그대로** 보여줘, 통째로 긁어 붙이면 헤더·표·불릿이 전부 정상 렌더된다.
    - **표 raw 가독성**: 표는 컬럼을 공백 패딩하고 구분선(`---`)을 컬럼 폭에 맞춰 늘려 정돈된 표처럼 보이게 한다(`|--|` 최소 표기 금지). ※ CJK 문자는 더블폭이라 모노스페이스 완벽 정렬은 한계 — 적당히 패딩(렌더는 어차피 정상).
    - **안쪽 코드블록은 4절 최종 설계 개요의 구성요소 지도 블록과 ` ```diff ` 블록 둘뿐이다** — 바깥이 백틱 4개라 백틱 3개 블록이 안에서 깨지지 않는다. 그 밖의 코드 예시는 인라인(`` `...` ``)이나 들여쓰기로.
    - **`--no-fence`**: 이 펜스를 제거하고 평범한 마크다운으로 출력 → 터미널에서 렌더되어 정독·검토에 좋다(대신 복사 시 구조 깨질 수 있음). `--mr`·`--detail` 등과 자유 조합.
@@ -80,7 +80,7 @@ allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Ba
    (--detail: 위 각 항목을 `**Step 1 — <subject>** \`<hash>\`` + 하위 `[x]` 체크리스트로)
 
 ## 4. 최종 설계 개요   ※ 관계있는 구역이 없으면 이 절을 통째로 내지 않는다(번호는 당기지 않는다)
-<구성요소 지도 코드블록(지도를 낼 때만) + diff 코드블록 — plan 과 같은 주제 묶음, 묶음 안에 진입점마다 요청 흐름 하나 + API 계약 칸. + 신규 · - 삭제 · 변경은 - 고치기 전 / + 고친 뒤 두 줄 (design-overview.md 의 ### briefing)>
+<구성요소 지도 코드블록(지도를 낼 때만) + diff 코드블록 — plan 과 같은 주제 묶음, 묶음 안에 진입점마다 요청 흐름 하나 + API 계약 칸. + 신규 · - 삭제 · 변경은 - 고치기 전 / + 고친 뒤 두 줄 (design-overview.md 의 ### summary)>
 
 ## 5. 검증
 - [x] 실제 실행한 검증
