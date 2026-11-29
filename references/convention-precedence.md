@@ -2,7 +2,7 @@
 
 커밋·이슈·PR 세 컨벤션과 **문체**(`writing-style.md`)가 여러 곳에서 지정될 때 무엇이
 우선하는지. 문체는 세 컨벤션이 함께 쓸 뿐 아니라 저장소 문서와 응답에도 걸린다.
-**`step`·`auto`·`issue`·`mr`·`briefing` 이 컨벤션 문서를 읽기 전에 읽는다.**
+**`step`·`auto`·`issue`·`mr`·`summary` 가 컨벤션 문서를 읽기 전에 읽는다.**
 
 브랜치 이름·Step 모델(`worktree-discipline.md`)과 확인 질문(`learning-protocol.md` 과 그 색인이 가리키는
 `learning-*.md`), 응답 언어(`response-language.md`)는 대상이 아니다 —

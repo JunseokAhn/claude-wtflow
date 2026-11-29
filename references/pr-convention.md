@@ -3,7 +3,7 @@
 > **이 문서는 기본값이다 — 맨 아래 순위다.** 저장소나 사용자 쪽에 같은 항목을 정해둔 것이
 > 있으면 그쪽이 우선한다. 어디를 보고 무엇이 우선하는지는 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`.
 
-MR(GitLab)·PR(GitHub) 의 제목과 본문 형식. **`/wtflow:mr` 과 `/wtflow:briefing --mr` 이 읽는다.**
+MR(GitLab)·PR(GitHub) 의 제목과 본문 형식. **`/wtflow:mr` 과 `/wtflow:summary --mr` 이 읽는다.**
 
 커밋 메시지 형식은 `commit-convention.md`, 이슈 형식은 `issue-convention.md`,
 브랜치 이름·Step 모델은 `worktree-discipline.md` 를 본다.

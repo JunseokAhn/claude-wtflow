@@ -1,7 +1,7 @@
 ---
 name: plan
 description: 워크트리·분기 셋업 + 계획 note 로드(읽기 전용) + Step 작업계획 출력. 이슈번호(호스트 42 · 로컬 L3)로 시작하고, 작업 설명만 주면 wtflow:issue 로 이슈부터 만든 뒤 잇는다. 인자 -b/-p/-r. "이슈 N 작업 시작/plan", "이거 작업 시작" 요청에. 사용자만 호출.
-allowed-tools: Bash(git *), Bash(rsync *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
+allowed-tools: Bash(git *), Bash(rsync *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(cd *), Bash(mkdir *), Bash(ls *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Glob, Grep, EnterWorktree, AskUserQuestion
 disable-model-invocation: true
 ---
 
@@ -24,7 +24,7 @@ disable-model-invocation: true
 | **작업 항목 (진실원)** | 호스트 이슈 본문 체크리스트 | `.claude/issues/L3.md` 체크리스트 |
 
 - **accumulator 이름이 유일한 입력이다.** `/#` 뒤 번호가 이슈를 정하고, 어디서 읽는지는 번호 꼴이 정한다
-  (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·progress·auto 도 똑같이 쓴다
+  (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·briefing·auto 도 똑같이 쓴다
 - **이슈가 없으면 먼저 만든다** — 인자가 문장이면 `/wtflow:issue` 로 넘긴다(`## 호출`). 이슈 없는 워크트리는 없다
 - **`/+<slug>` 워크트리는 예전 이슈 없는 작업이다** — 계약 2 에서 만나면 이전을 안내하고 멈춘다
   (`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
@@ -206,8 +206,10 @@ disable-model-invocation: true
    - **재플랜에서는 이미 있는 조건을 다시 본다**(`plan-replan.md`) — 새로 고르지 않는다
 
    **답을 받은 뒤 확정한 계획을 진행 메모에 적는다** — 마일스톤 표기, Step 수, Step 마다 고른 `Na` 개수.
-   힌트 줄이 네트워크 없이 이 값을 읽는다. 자리·형식·값의 출처는 `/Users/guru/github/claude-wtflow/references/progress-memo.md`. 묻지 않는다
-   - **`git config` 에 적지 않는다** — 워크트리에 들어간 뒤라 공용 `.git/config` 쓰기가 막힌다. 워크트리의 git 디렉토리 안 파일에 쓴다
+   힌트 줄이 네트워크 없이 이 값을 읽는다. 자리·형식·값의 출처는 `${CLAUDE_PLUGIN_ROOT}/references/progress-memo.md`. 묻지 않는다
+   - **`wtflow-memo` 한 줄로 쓴다** — `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=<수> tasks="<Step>=<수> …"`(마일스톤이 있으면 `milestone=%<식별자>` 도 같은 줄에).
+     경로를 `$(git rev-parse …)` 로 조립하면 격리 세션이 명령째 거부한다
+   - **`git config` 에 적지 않는다** — 워크트리에 들어간 뒤라 공용 `.git/config` 쓰기가 막힌다
    - **§9 커밋 경계를 건너뛰었어도 적는다** — Step 표가 확정된 자리가 여기다
    - 실패해도 계획은 그대로다 — 이유 한 줄
 
@@ -300,7 +302,7 @@ disable-model-invocation: true
 
 **이번 작업으로 코드가 어떻게 바뀔지를 구성요소 지도와 주제별 묶음 안의 요청 흐름 화살표로 보이고, 방식이 갈리는 자리는 갈래로 보여 고르게 한다.**
 Step 표보다 먼저 낸다(절차 3). **구역·그리는 법·기호·갈래는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`
-의 `## 구역`·`## 그리는 법`·`### plan — 갈래를 보이고 고르게 한다` 가 갖는다** — `wtflow:briefing` 의 최종 설계 개요와
+의 `## 구역`·`## 그리는 법`·`### plan — 갈래를 보이고 고르게 한다` 가 갖는다** — `wtflow:summary` 의 최종 설계 개요와
 같은 구역·같은 화살표를 써야 해서 한 곳에 둔다.
 
 - **맨 위에 구성요소 지도를 낸다** — 구성요소 사이 호출을 상자 그림으로, 동기 `──▶`·비동기 `══▶` 를 갈라서. 내지 않는 경우는 `design-overview.md` 의 `### 구성요소 지도`
@@ -310,6 +312,8 @@ Step 표보다 먼저 낸다(절차 3). **구역·그리는 법·기호·갈래�
 - **관례를 따르는 항목은 그 주제 묶음의 흐름 아래 `관례대로 구현` 줄** — 무엇의 + 실제 코드 한 줄. 어느 주제에도 안 걸리면 맨 아래 `그 밖 관례`. 묻는 것은 `관례 없음`·`관례 충돌` 뿐이다(§12 결정 질문)
 - **마일스톤에 배정된 이슈** — 계약 6 의 마일스톤 note 에 있는 값(API·페이로드 등)은 그대로 가져와
   API 모양이면 그 주제 묶음의 `API 계약` 칸에 `← 마일스톤 계약` 을 붙여, 그 밖의 값은 `마일스톤 계약` 줄에 적는다(어느 주제에도 안 걸리면 맨 아래 `그 밖 마일스톤 계약`). 묻지 않는다
+  - **note `결정` 에서 고른 항목도 같다** — 그 주제 묶음의 `마일스톤 계약` 줄에 `결정 — <고른 것>` 으로 적는다. 관례가 없거나 충돌해도 결정 질문을 내지 않는다(§12 결정 질문 `### 무엇을 묻나`).
+    구현 Step 은 note 를 읽지 않고 이 줄로 결정을 안다 — 빠뜨리면 step 이 다시 묻는다
 - **흐름에 판정이 붙은 줄이 없으면 흐름 줄 없이 묶음 머리와 그 아래 줄만 내고 Step 표로 간다** — 결정 질문도 없다
 - **결정 질문이 있으면 설계 개요는 알림 재개로 낸다**(§1 예측 퀴즈 `### 어디에 두나`) — 설계 개요가 그 질문의 판단 자료다.
   질문이 없으면 설계 개요 바로 뒤에 Step 표를 낸다
@@ -341,7 +345,8 @@ Step 번호 뒤에 `❓`** 를 붙인다. 표 아래 한 줄로 무엇을 물을
 - 대상은 두 갈래 — **동작 판단이 든 Step**(§1 예측 퀴즈), **물어야 할 트레이드오프이 있는 Step**(§4 트레이드오프).
   후자는 §4 트레이드오프 `### 묻는 기준` 을 통과할 때만이고 **Step 당 1건 상한**이다
 - **§10 완료 조건은 `❓` 대상이 아니다** — 계획 단계에서 이슈 전체로 1회 묻는다(계약 9)
-- **§12 결정 질문으로 이미 정한 항목은 `❓` 트레이드오프로 다시 띄우지 않는다** — 고른 답이 그 Step 의 구속이다
+- **§12 결정 질문으로 이미 정한 항목은 `❓` 트레이드오프로 다시 띄우지 않는다** — 고른 답이 그 Step 의 구속이다.
+  마일스톤 note `결정` 에서 고른 항목도 같다
 - **통과하는 게 없으면 `❓` 를 안 붙인다** — 붙인 Step 도 시작 직전에 `## 질문을 내기 전 검사` 를 다시 거친다
 - 사용자가 "급해" / "그냥 해줘" 라고 하면 `❓` 를 걷고 평소대로 민다 — 되묻지 않는다
 - 표시는 plan 출력·대화 전용이다. **작업 문서의 `작업 항목` 체크리스트엔 넣지 않는다**
