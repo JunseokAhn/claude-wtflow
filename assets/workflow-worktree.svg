@@ -36,7 +36,7 @@
   <text x="612" y="176" class="sub">태스크마다 커밋  ·  같은 Step 분기에 누적</text>
 
   <!-- /wtflow:auto bracket over steps 3 & 4 -->
-  <text x="644" y="214" class="auto" font-size="13">↻ /wtflow:auto — ③④ 자율 순회 (구현→검증→커밋) · 완료 시 /wtflow:briefing</text>
+  <text x="644" y="214" class="auto" font-size="13">↻ /wtflow:auto — ③④ 자율 순회 (구현→검증→커밋) · 완료 시 /wtflow:summary</text>
   <path d="M644,232 L644,224 L1090,224 L1090,232" fill="none" stroke="#0d9488" stroke-width="1.5"/>
 
   <!-- Pipeline -->
@@ -72,7 +72,7 @@
 
   <!-- Auxiliary skills -->
   <rect x="50" y="346" width="612" height="44" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/>
-  <text x="66" y="373" class="note"><tspan font-weight="700" fill="#334155">/wtflow:progress</tspan>  —  커밋마다 진행 현황 표 (읽기 전용 · 커밋/푸시 안 함)</text>
+  <text x="66" y="373" class="note"><tspan font-weight="700" fill="#334155">/wtflow:briefing</tspan>  —  작업 중 맥락 다시 잡기 (읽기 전용 · 진행 위치는 힌트 줄)</text>
 
   <rect x="678" y="346" width="412" height="44" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/>
   <text x="694" y="373" class="note"><tspan font-weight="700" fill="#334155">/wtflow:merge · /wtflow:clean</tspan>  —  develop 머지 → 워크트리·브랜치 정리</text>

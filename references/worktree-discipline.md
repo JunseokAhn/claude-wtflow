@@ -1,7 +1,7 @@
 # 워크트리 작업 규율
 
 wtflow 스킬이 공유하는 규율. 브랜치 이름, Step 모델, note 종류을 담는다.
-**`plan`·`step`·`next`·`auto`·`progress`·`merge` 가 시작 전에 읽는다.**
+**`plan`·`step`·`next`·`auto`·`merge`·`briefing` 이 시작 전에 읽는다.**
 
 커밋 메시지 형식은 이 문서에 없다. `commit-convention.md` 를 본다.
 
@@ -136,7 +136,7 @@ This session is isolated in the worktree <경로>, but this command is too compl
   새로 만들지 말고 **그대로 붙여 이어받는다**
 - **mirror base = 워크트리 브랜치 이름 그대로.** 뒤에 `-<NNN>` 만 붙인다. 워크트리 밖에서 추론해야
   하면 기존 mirror(`git branch --list '*/#<N>-<slug>-[0-9][0-9][0-9]'`)에서 `-<NNN>` 을 떼면 된다
-- `<NNN>` 은 3자리 zero-padding(`-001`) — `wtflow-clean`·`progress` 가 이 형태로 매칭한다.
+- `<NNN>` 은 3자리 zero-padding(`-001`) — `wtflow-clean`·`wtflow-mirror-state` 가 이 형태로 매칭한다.
   따라서 **accumulator 탐지 = `*/#*` 중 `-[0-9][0-9][0-9]` 로도 `-squash` 로도 끝나지 않는 것** 중 HEAD 와 ancestry 를 공유하는 것
   ```
   git branch --list '*/#*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'

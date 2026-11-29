@@ -117,7 +117,7 @@ $(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch
 EOF
 
 # ── 2단계 : 최상단 mirror 를 tip 으로 끌어올린다 ────────────────────────────────────────
-# 최상단 mirror 판정은 wtflow-mirror-state 가 갖는다 — step·progress 스킬도 같은 스크립트를 부른다.
+# 최상단 mirror 판정은 wtflow-mirror-state 가 갖는다 — step·briefing 스킬도 같은 스크립트를 부른다.
 # 판정이 두 벌이면 한쪽만 고쳐 어긋난다. 1단계가 머지했으면 그 뒤 상태로 다시 본다.
 state_script="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/scripts/wtflow-mirror-state"
 [ -x "$state_script" ] || exit 0           # 스크립트 없음 → fail-open

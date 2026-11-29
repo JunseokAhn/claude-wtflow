@@ -24,7 +24,7 @@ disable-model-invocation: true
 | **작업 항목 (진실원)** | 호스트 이슈 본문 체크리스트 | `.claude/issues/L3.md` 체크리스트 |
 
 - **accumulator 이름이 유일한 입력이다.** `/#` 뒤 번호가 이슈를 정하고, 어디서 읽는지는 번호 꼴이 정한다
-  (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·progress·auto 도 똑같이 쓴다
+  (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·briefing·auto 도 똑같이 쓴다
 - **이슈가 없으면 먼저 만든다** — 인자가 문장이면 `/wtflow:issue` 로 넘긴다(`## 호출`). 이슈 없는 워크트리는 없다
 - **`/+<slug>` 워크트리는 예전 이슈 없는 작업이다** — 계약 2 에서 만나면 이전을 안내하고 멈춘다
   (`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
@@ -302,7 +302,7 @@ disable-model-invocation: true
 
 **이번 작업으로 코드가 어떻게 바뀔지를 구성요소 지도와 주제별 묶음 안의 요청 흐름 화살표로 보이고, 방식이 갈리는 자리는 갈래로 보여 고르게 한다.**
 Step 표보다 먼저 낸다(절차 3). **구역·그리는 법·기호·갈래는 `${CLAUDE_PLUGIN_ROOT}/references/design-overview.md`
-의 `## 구역`·`## 그리는 법`·`### plan — 갈래를 보이고 고르게 한다` 가 갖는다** — `wtflow:briefing` 의 최종 설계 개요와
+의 `## 구역`·`## 그리는 법`·`### plan — 갈래를 보이고 고르게 한다` 가 갖는다** — `wtflow:summary` 의 최종 설계 개요와
 같은 구역·같은 화살표를 써야 해서 한 곳에 둔다.
 
 - **맨 위에 구성요소 지도를 낸다** — 구성요소 사이 호출을 상자 그림으로, 동기 `──▶`·비동기 `══▶` 를 갈라서. 내지 않는 경우는 `design-overview.md` 의 `### 구성요소 지도`
