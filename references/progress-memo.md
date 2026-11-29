@@ -45,6 +45,7 @@ done=1
 | `steps` | 작업 항목 수 | plan 계약 9 | `Step <지금>` 만 (전체 수 없음) |
 | `tasks` | Step 마다 예정 커밋 수(`Na` 하위 작업 수) — `<Step>=<수>` 를 공백으로 | plan 계약 9 | 예정 수 1 로 |
 | `done` | 닫은 Step 번호 — 공백으로 | step 계약 6 | 전부 진행 중으로 |
+| `contract_carry` | `done` — 닫기 전 계약 반영을 이미 물음 | `contract-carry-over.md` | 그 절차를 돈다 — 힌트 줄은 읽지 않는다 |
 
 - **키는 한 번씩만 나온다** — 쓸 때는 그 키의 줄을 바꾸고 나머지 줄은 그대로 둔다. 파일이 없으면 만든다 — `wtflow-memo` 가 이렇게 쓴다
 - **`tasks` 의 0 은 하위 작업이 없다는 뜻이다** — 그 Step 은 커밋 하나짜리라 예정 수를 1 로 본다(`Task 1/1`)
@@ -67,6 +68,7 @@ done=1
 | plan — Step 표와 `Na` 분할이 확정된 뒤(계약 9, §9 커밋 경계 답 뒤) | `milestone`·`steps`·`tasks` |
 | 재플랜 — 델타 plan 표가 확정된 뒤 | 위 세 키를 다시 — 전체 수·예정 커밋 수가 바뀌었을 수 있다. `done` 은 건드리지 않는다 |
 | step — 작업 항목을 닫을 때(계약 6) | `done` 에 그 Step 번호를 더한다 |
+| 닫기 전 계약 반영을 물은 뒤 — step 마지막 작업 항목 · merge `--local --close` | `contract_carry=done` (`contract-carry-over.md`) |
 | 이슈 체크리스트를 읽을 때 — step 체크박스 동기화 · next 항목 고르기 · mr 남은 항목 확인 | `steps`·`done` 을 체크리스트로 다시 — 항목 수와 `- [x]` 번호 |
 
 - **이슈를 이미 읽는 자리에서 다시 맞춘다** — 다른 세션이 이슈에 작업 항목을 더하면 메모의 `steps` 가 모자라
