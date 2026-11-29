@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# wtflow-memo — 지금 워크트리의 진행 메모(<git-dir>/wtflow-memo)를 읽고 쓴다
+#
+# 사용법:
+#   wtflow-memo set <키>=<값> [<키>=<값> …]   그 키의 줄을 바꾼다 — 없으면 더하고, 다른 줄은 그대로 둔다
+#   wtflow-memo add <키> <번호> [<번호> …]     공백으로 이은 번호 목록에 더한다 — 이미 있는 번호는 건너뛴다(done 용)
+#   wtflow-memo unset <키> [<키> …]           그 키의 줄을 지운다
+#   wtflow-memo show                          메모를 그대로 찍는다 — 없으면 아무것도 안 찍는다
+#
+#   종료 0 = 됨 · 1 = git 저장소가 아니거나 쓰기 실패 · 2 = 사용법 오류
+#
+# 형식·키의 뜻은 references/progress-memo.md 가 갖는다.
+#
+# 스킬이 경로를 직접 조립하지 않고 이 스크립트를 한 줄로 부르는 이유 — 워크트리에 격리된 세션은
+# `"$(git rev-parse --absolute-git-dir)/wtflow-memo"` 처럼 git 을 끼운 명령을 「너무 복잡해 검증할 수 없다」 며
+# 실행 전에 거부한다(#97·#99). 메모 위치는 문제가 아니다 — 경로를 글자로 적은 쓰기는 통과한다.
+
+set -u
+
+usage() {
+  echo "usage: wtflow-memo set <key>=<value>… | add <key> <n>… | unset <key>… | show" >&2
+  exit 2
+}
+
+cmd=${1:-}
+[ -n "$cmd" ] || usage
+shift
+
+dir=$(git rev-parse --absolute-git-dir 2>/dev/null) || { echo "not a git repository" >&2; exit 1; }
+memo="$dir/wtflow-memo"
+
+# 키는 영문 소문자로 시작하는 한 단어 — `=` 나 공백이 들어가면 줄 구분이 깨진다
+valid_key() { [[ $1 =~ ^[a-z][a-z0-9_]*$ ]] || { echo "bad key: $1" >&2; exit 2; }; }
+
+# 키의 지금 값 — 없으면 빈 문자열
+value_of() { [ -f "$memo" ] && sed -n "s/^$1=//p" "$memo" | tail -n 1; }
+
+# 키 하나를 바꾸거나 지운다 — 두 번째 인자가 없으면 지운다. 임시 파일에 쓴 뒤 옮겨 반쯤 쓴 메모를 남기지 않는다
+put() {
+  local key=$1 tmp
+  tmp=$(mktemp "$dir/wtflow-memo.XXXXXX") || exit 1
+  [ -f "$memo" ] && grep -v "^$key=" "$memo" >"$tmp"
+  [ $# -ge 2 ] && printf '%s=%s\n' "$key" "$2" >>"$tmp"
+  mv "$tmp" "$memo" || { rm -f "$tmp"; exit 1; }
+}
+
+case $cmd in
+  set)
+    [ $# -ge 1 ] || usage
+    for pair in "$@"; do
+      [[ $pair == *=* ]] || usage
+      key=${pair%%=*}
+      valid_key "$key"
+      put "$key" "${pair#*=}"
+    done
+    ;;
+  add)
+    [ $# -ge 2 ] || usage
+    key=$1
+    shift
+    valid_key "$key"
+    list=$(value_of "$key")
+    for n in "$@"; do
+      [[ $n =~ ^[0-9]+$ ]] || usage
+      case " $list " in *" $n "*) continue ;; esac
+      list=${list:+$list }$n
+    done
+    put "$key" "$list"
+    ;;
+  unset)
+    [ $# -ge 1 ] || usage
+    for key in "$@"; do
+      valid_key "$key"
+      put "$key"
+    done
+    ;;
+  show)
+    [ -f "$memo" ] && cat "$memo"
+    ;;
+  *) usage ;;
+esac
+
+exit 0

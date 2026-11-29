@@ -1,7 +1,7 @@
 ---
 name: step
 description: 작업 항목 하나(Step N)를 구현→검증→로컬 커밋하고 멈춘다 + accumulator-Step 분기·체크박스 동기화. 인자 <N>/--manual/--push/--no-test/--no-quiz. "N번 작업 진행/이 항목 마무리해서 커밋" 요청과, 대화 중 한 작업 항목을 다 짰을 때 "커밋할까요?" 묻지 말고 모델이 자율 호출(마지막 작업 항목을 닫으면 브리핑·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto 가 이 스킬을 반복 호출한다.
-allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-mirror-state *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
 disable-model-invocation: false
 ---
 
@@ -43,6 +43,8 @@ disable-model-invocation: false
 ## 진행 — 구현 → 검증 → 커밋
 
 `/wtflow:auto` 가 부르든 사용자가 부르든 한 항목은 이 순서로 간다. **이 절이 작업 항목 하나를 진행하는 규칙의 유일한 자리다** — `/wtflow:auto` 는 순회 순서와 멈춤 정책만 더한다.
+
+**셸 명령은 `worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이. 워크트리에 격리된 세션은 그 밖의 꼴을 실행 전에 거부한다.
 
 작업 항목 목록은 ① 같은 세션의 `/wtflow:plan` plan → ② 이슈 본문의 `작업 항목` 체크리스트(이슈 작업만)에서 읽는다. 번호에 해당하는 항목이 없으면 멈추고 묻는다.
 
@@ -110,7 +112,8 @@ disable-model-invocation: false
    `## 완료 조건` 섹션이 없으면 대상 없음이라 그냥 넘어간다(경고 아님).
 
    **닫은 Step 번호를 진행 메모의 `done` 에 더한다** — 힌트 줄이 이 값으로 `완료` 를 보인다.
-   체크박스 동기화가 실패해도 쓴다 — 로컬 기록이다(`/Users/guru/github/claude-wtflow/references/progress-memo.md`)
+   `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo add done <N>` 한 줄로 쓴다 — 경로를 조립하면 격리 세션이 명령째 거부한다.
+   체크박스 동기화가 실패해도 쓴다 — 로컬 기록이다(`${CLAUDE_PLUGIN_ROOT}/references/progress-memo.md`)
 
 7. **요약 출력** — 변경 파일 stat / commit hash / 새 브랜치명 / viewing 브랜치 전진 결과 / 테스트 결과 / push 여부 / **체크한 작업 항목**(`이슈 #N 항목 Step`)
 
@@ -218,7 +221,11 @@ mirror 는 **작업단위별 로컬 북마크**일 뿐이다. 최종 산출은 �
 
 **mirror 가 HEAD 보다 앞서거나 갈라져 있으면 그 훅이 먼저 흡수한다**(FF 아니면 머지). 이 스킬의 커밋은 센티넬 때문에 훅을 건너뛰므로, 그 상태를 만나면 **여기서 직접 같은 순서로 처리한다** — 앞서 있으면 `merge --ff-only <mirror>`, 갈라졌으면 `merge --no-ff <mirror>` 뒤 계약 4 의 FF-전진. 충돌이 나면 `merge --abort` 로 되돌리고 중단·보고한다. **rebase·reset·amend 로 맞추지 않는다**(계약 3).
 
-**"최상단" 은 번호가 아니라 최근성(ancestry)으로.** Step 은 작업 항목 번호라 커밋 순서와 다를 수 있다(Step 6 을 Step 4 보다 먼저 커밋 → `-006` 이 `-004` 보다 옛 커밋). 최상단 = **HEAD 의 직계 조상 중 가장 최근 tip 을 가진 mirror**. `git for-each-ref`·`merge-base --is-ancestor` 로 판정 — ⚠️ `git branch --list` 의 `+`(다른 워크트리 체크아웃) 마커가 섞여 이름 `sort|tail` 은 틀린다. **손 sort 말고 ancestry 로.**
+**"최상단" 은 번호가 아니라 최근성(ancestry)으로.** Step 은 작업 항목 번호라 커밋 순서와 다를 수 있다(Step 6 을 Step 4 보다 먼저 커밋 → `-006` 이 `-004` 보다 옛 커밋). 최상단 = **HEAD 의 직계 조상 중 가장 최근 tip 을 가진 mirror**. ⚠️ `git branch --list` 의 `+`(다른 워크트리 체크아웃) 마커가 섞여 이름 `sort|tail` 은 틀린다. **손 sort 말고 ancestry 로.**
+
+**판정은 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-mirror-state` 한 줄로 한다** — mirror 마다 `for-each-ref`·`merge-base --is-ancestor` 를 직접 잇지 않는다. 워크트리에 격리된 세션은 그 체인을 실행 전에 거부한다(`worktree-discipline.md` 의 `### 격리 세션의 셸 명령`).
+- `top` 줄 = 최상단 mirror — 계약 4 의 FF-전진 대상. `-` 면 이 커밋에 닿는 mirror 가 없다
+- `mirror` 줄의 관계 칸 — `ahead` 면 위 문단의 `merge --ff-only`, `diverged` 면 `merge --no-ff` 로 먼저 흡수한다. `behind`·`same` 은 손댈 것 없음
 
 → 라벨 번호와 tip 최신도가 어긋나 보이는 건 정상·무해. non-FF(별개 갈래)면 drift 의심 → 중단·보고.
 
@@ -267,5 +274,12 @@ Step 이 완료되면 그 N번째 체크박스를 켠다.
 6. **착수 표 행 갱신** — 체크가 실제로 켜졌으면(no-op 아님) 마일스톤 설명 착수 표의 자기 행과 후속 이슈 행을
    고쳐 게시한다(`progress-row-update.md`). 묻지 않는다. 마일스톤 배정·note 가 없으면 건너뛴다.
    실패해도 커밋은 끝났다 — 요약에 한 줄
+
+7. **진행 메모를 이 체크리스트로 다시 맞춘다** — 2 에서 읽은 본문의 `작업 항목` 체크리스트로 `steps`(항목 수)와
+   `done`(`- [x]` 인 번호)을 다시 적는다. 묻지 않는다:
+   `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=<항목 수> done="<번호 …>"`
+   - **다른 세션이 이슈에 작업 항목을 더했을 수 있다** — 메모만 믿으면 힌트 줄이 늘어난 항목을 모른 채 `/wtflow:mr` 을 안내한다(#99)
+   - 계약 6 의 `wtflow-memo add done <N>` 은 이 줄 뒤에 그대로 돈다 — 체크박스 동기화가 실패해도 닫은 번호는 남는다
+   - 본문을 못 읽었거나 체크리스트가 없으면 건너뛴다 — 메모를 비우지 않는다
 
 잘못 체크할 위험(순서 모호 등)이면 체크 말고 수동 안내. 체크리스트 없는 이슈 본문이면 대상 없음 → skip. (멱등: 같은 Step 두 번 체크해도 no-op)
