@@ -9,7 +9,7 @@ disable-model-invocation: false
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. **조건부로만 읽는 것** — `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈), `--manual` 이면 `learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할), 마지막 작업 항목을 닫는 커밋이면(`## 마지막 작업 항목 판정`) `learning-done-criteria.md`(§10 완료 조건). 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. **조건부로만 읽는 것** — `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈), `--manual` 이면 `learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할), 마지막 작업 항목을 닫는 커밋이면(`## 마지막 작업 항목 판정`) `learning-done-criteria.md`(§10 완료 조건)와 `contract-carry-over.md`(닫기 전 계약 반영). 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 ## 호출
 
@@ -110,6 +110,12 @@ disable-model-invocation: false
    어느 조건인지 계약 7 요약에 적는다. **작업 항목 체크는 조건 결과와 따로 간다** — 항목을 닫으면
    미달이 있어도 그 항목을 켠다. 항목은 작업을 했는지, 조건은 동작이 확인됐는지를 기록한다.
    `## 완료 조건` 섹션이 없으면 대상 없음이라 그냥 넘어간다(경고 아님).
+
+   ⚠️ **마지막 작업 항목을 닫는 커밋이면 닫기 전 계약 반영도 돈다** — 완료 조건 확인 바로 뒤.
+   이 작업이 마일스톤 note 와 다르게 끝난 줄을 찾아 note 에 반영할지 묻는다(`${CLAUDE_PLUGIN_ROOT}/references/contract-carry-over.md`).
+   MR 머지로 닫는 이슈는 이 자리 말고는 묻는 데가 없다. 마일스톤이 없거나 이미 물었으면 한 줄도 안 낸다
+   - **`--defer-ask` 면 찾기까지만 한다** — 어긋난 줄이 있으면 요약(계약 7)의 `미룬 질문` 줄에 `· 계약 반영 <n>줄` 을 붙인다.
+     넘기기는 `/wtflow:auto` 가 순회 끝 질문 자리에서 한다. 어긋난 줄이 없으면 그 자리에서 메모에 `contract_carry=done`
 
    **닫은 Step 번호를 진행 메모의 `done` 에 더한다** — 힌트 줄이 이 값으로 `완료` 를 보인다.
    `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo add done <N>` 한 줄로 쓴다 — 경로를 조립하면 격리 세션이 명령째 거부한다.
