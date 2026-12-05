@@ -1,7 +1,7 @@
 ---
 name: step
 description: 작업 항목 하나(Step N)를 구현→검증→로컬 커밋하고 멈춘다 + accumulator-Step 분기·체크박스 동기화. 인자 <N>/--manual/--push/--no-test/--no-quiz. "N번 작업 진행/이 항목 마무리해서 커밋" 요청과, 대화 중 한 작업 항목을 다 짰을 때 "커밋할까요?" 묻지 말고 모델이 자율 호출(마지막 작업 항목을 닫으면 정리 문서·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto 가 이 스킬을 반복 호출한다.
-allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-mirror-state *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(*/scripts/wtflow-issue-check *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-mirror-state *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
 disable-model-invocation: false
 ---
 
@@ -253,32 +253,21 @@ Step 을 번호 순서와 다르게 닫을 수 있다(`## mirror 불변식`).
 Step 이 완료되면 그 N번째 체크박스를 켠다.
 
 1. **이슈번호 추출** — accumulator 의 `/#` 뒤 이슈 번호(`42`·`L3`) = N (repo 는 git remote 자동). 불가면 경고·skip
-2. **이슈 본문 로드·쓰기**
-
-   | 로드 | 쓰기 |
-   |---|---|
-   | 이슈 본문 조회 | 이슈 본문 쓰기 앞에 환경변수 `WTFLOW_CHECKBOX_SYNC=1` |
-
-   **로컬 이슈(`L<N>`)는 2~4 를 한 명령으로 한다** — `wtflow-local-issue check L<N> <Step>`. 섹션 찾기·
-   위에서 Step번째 줄·그 줄만 켜기를 스크립트가 하고, 항목 수가 모자라면 실패로 끝난다(`host-adapter.md` 의 `## 로컬 이슈`).
-   완료 조건은 `--section "완료 조건"` 을 붙인다. 본문을 쓰지 않으므로 환경변수도 붙이지 않는다
-
-   **명령과 본문 필드 이름은 `host-adapter.md` 의 `## 이슈 명령 대응` 에서 꺼낸다** — 여기 박지
-   않는다. 본문 필드가 GitHub 은 `body`, GitLab 은 `description` 이라 이름째로 다르다.
-
-   ⚠️ **`WTFLOW_CHECKBOX_SYNC=1` 환경변수를 빼지 않는다** — 훅이 왜 막는지와 우회 금지는
-   `body-rewrite.md` 가 갖는다. **여기만 이름이 다른 이유**는 본문을 다시 쓰는 게 아니라
-   `- [ ]` 한 줄을 켜는 것이라서다.
-   - 그러니 **이 환경변수를 붙인 호출은 실제로 체크박스 한 줄만 바꿔야 한다.** 같은 호출에
-     본문 손질을 얹으면 예외를 우회로로 쓰는 것이다 — 본문을 고칠 일이면 `/wtflow:issue --rewrite`
-3. **Step번째 항목** — `작업 항목`(또는 `작업 계획`) 섹션 **안의** 체크리스트에서 **위에서 Step번째** `- [ ]`/`- [x]` 줄. 항목 수 < Step·섹션 모호 → 경고·skip(추측 금지)
-4. **그 줄만 토글** `- [ ]`→`- [x]` (나머지 본문 보존, 이미 `[x]` 면 no-op). 실패 시 경고만, 커밋 흐름 안 막음
+2. **한 명령으로 켠다** — 호스트 이슈든 로컬 이슈든 같다:
+   `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-issue-check <N> <Step>` (완료 조건이면 `--section "완료 조건"`)
+   - 스크립트가 본문을 읽고, `작업 항목`(또는 `작업 계획`) 섹션 **안의** 위에서 Step번째 `- [ ]` 줄만 `- [x]` 로 바꿔 쓴다.
+     나머지 본문은 바이트 그대로다. 로컬 이슈(`L<N>`)는 `wtflow-local-issue check` 로 넘긴다
+   - 이미 `[x]` 면 `이미 켜짐` 을 찍고 그대로 둔다(no-op). 항목 수 < Step·섹션 없음이면 실패로 끝난다 — 경고만, 커밋 흐름 안 막음
+   - 호스트는 GitHub·GitLab 만 다룬다 — Gitea 는 실패로 끝나니 수동 체크를 안내한다
+3. **이슈 수정 명령을 직접 부르지 않는다** — 본문을 통째로 쓰는 호출은 본문 차단 훅이 막는다(`body-rewrite.md`).
+   예전 `WTFLOW_CHECKBOX_SYNC=1` 센티넬은 없앴다(#20) — 붙여도 통과하지 않는다. 본문을 고칠 일이면 `/wtflow:issue --rewrite`
+4. **(2 가 한다)** — 번호는 아래 5~7 을 가리키는 문서가 어긋나지 않게 남긴다
 5. **요약에 명시** — "이슈 #N 항목 Step 체크", 또는 실패 사유
 6. **착수 표 행 갱신** — 체크가 실제로 켜졌으면(no-op 아님) 마일스톤 설명 착수 표의 자기 행과 후속 이슈 행을
    고쳐 게시한다(`progress-row-update.md`). 묻지 않는다. 마일스톤 배정·note 가 없으면 건너뛴다.
    실패해도 커밋은 끝났다 — 요약에 한 줄
 
-7. **진행 메모를 이 체크리스트로 다시 맞춘다** — 2 에서 읽은 본문의 `작업 항목` 체크리스트로 `steps`(항목 수)와
+7. **진행 메모를 이 체크리스트로 다시 맞춘다** — 2 뒤에 이슈 본문을 조회해(`host-adapter.md` 의 `이슈 본문·제목 조회` 행) 그 `작업 항목` 체크리스트로 `steps`(항목 수)와
    `done`(`- [x]` 인 번호)을 다시 적는다. 묻지 않는다:
    `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=<항목 수> done="<번호 …>"`
    - **다른 세션이 이슈에 작업 항목을 더했을 수 있다** — 메모만 믿으면 힌트 줄이 늘어난 항목을 모른 채 `/wtflow:mr` 을 안내한다(#99)
