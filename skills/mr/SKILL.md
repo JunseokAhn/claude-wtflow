@@ -1,7 +1,7 @@
 ---
 name: mr
-description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다(연결된 이슈가 없으면 먼저 커밋으로 이슈 역작성을 제안) + 이미 열린 MR 의 본문을 재작성한다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 정리 문서 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
-allowed-tools: Bash(glab *), Bash(gh *), Bash(tea *), Bash(WTFLOW_ISSUELESS_MR=1 glab *), Bash(WTFLOW_ISSUELESS_MR=1 gh *), Bash(WTFLOW_ISSUELESS_MR=1 tea *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
+description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다(연결된 이슈가 없으면 먼저 커밋으로 이슈 역작성을 제안) + 이미 열린 MR 의 본문을 재작성한다. 로컬 이슈(#L<N>) 작업이면 호스트 대신 로컬 MR 파일(.claude/mrs/L<N>.md)을 쓴다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 정리 문서 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
+allowed-tools: Bash(glab *), Bash(gh *), Bash(tea *), Bash(WTFLOW_ISSUELESS_MR=1 glab *), Bash(WTFLOW_ISSUELESS_MR=1 gh *), Bash(WTFLOW_ISSUELESS_MR=1 tea *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-mr *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-local-mr *), Bash(*/scripts/wtflow-memo *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
 disable-model-invocation: true
 ---
 
@@ -73,8 +73,8 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 
 **셸 명령은 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이. 워크트리에 격리된 세션은 그 밖의 꼴을 실행 전에 거부한다.
 
-0. **로컬 이슈(`#L<N>`) 작업이고 `--remote` 가 없으면 아래 계약을 하나도 돌지 않는다** — push 도 생성도 없다.
-   기본은 로컬 MR 이다(계약 7). 판별은 accumulator 이름의 `/#L` 하나로 한다
+0. **로컬 이슈(`#L<N>`) 작업이고 `--remote` 가 없으면 `## 로컬 MR` 로 간다** — push 도 호스트 MR 생성도 없다.
+   판별은 accumulator 이름의 `/#L` 하나로 한다. 아래 계약 중 어느 것을 그대로 타는지는 그 절의 표가 정한다
 
 1. **accumulator 를 origin 에 push 한다 — 규율의 예외다.** 워크트리 브랜치는 로컬 전용이고
    origin 에 노출되는 건 mirror 뿐이라는 규칙(`plan` 계약·`auto` 비고)의 **유일한 예외**가 이 스킬이다.
@@ -148,8 +148,7 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 7. **이슈가 있으면 `-i <이슈번호>` 를 함께 넘긴다** — MR 과 이슈가 엮이고, `-t` 가 없으면 제목을
    이슈에서 가져온다. `-t` 가 주어지면 그것이 우선한다
    - 라벨을 이슈에서 가져오려면 `--copy-issue-labels` 를 붙인다(`-i` 와 함께만 동작)
-   - **로컬 이슈(`L<N>`) 작업은 기본이 로컬 MR 이다** — 호스트에 올리지 않는다. 로컬 MR(`.claude/mrs/L<N>.md`)은 #92 몫이라,
-     그 전까지는 push·생성 없이 멈추고 `/wtflow:merge --local` 로 합치거나 `--remote` 를 붙이라고 안내한다
+   - **로컬 이슈(`L<N>`) 작업은 기본이 로컬 MR 이다** — 호스트에 올리지 않고 `.claude/mrs/L<N>.md` 를 쓴다(`## 로컬 MR`)
    - **`--remote` 면 호스트 MR 을 올리되 이슈는 엮지 않는다** — `-i`·`Closes` 줄을 넣지 않는다. 호스트에 없는 번호라 엉뚱한 이슈(`#<N>`)에 엮인다.
      제목은 `wtflow-local-issue view L<N> --title` 로 가져오고, 날짜 칸은 없다(`host-adapter.md` 의 `## 로컬 이슈`).
      MR 을 만든 뒤 한 줄로 알린다 — `호스트 이슈와 엮으려면 /wtflow:issue --to-host L<N> 으로 먼저 옮기세요`
@@ -255,6 +254,53 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
     - 이슈를 못 읽으면 이유 한 줄을 알리고 그대로 진행한다 — 남은 항목을 확인하지 못했다는 사실을 함께 적는다
     - 체크리스트가 없는 이슈면 확인할 것이 없어 그대로 진행한다
 
+## 로컬 MR (로컬 이슈 작업 · `--remote` 없음)
+
+**호스트가 없는 로컬 이슈 작업도 무엇을 왜 바꿨는지를 MR 본문으로 남긴다.** 메인 체크아웃의 `.claude/mrs/L<N>.md` 하나이고,
+본문 형식은 호스트 MR 과 같다. 합치는 것은 `/wtflow:merge --local` 이고, 그 스킬이 합친 뒤 이 파일을 `.claude/mrs/closed/` 로 옮긴다.
+
+```
+${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr <new|view|edit> L<N> …
+```
+
+- **파일을 Write·Edit 도구로 쓰지 않는다** — 워크트리에 격리된 세션은 메인 체크아웃 경로 쓰기를 거부한다. 스크립트가 쓰고,
+  처음 쓸 때 `.git/info/exclude` 에 `.claude/mrs/` 를 더한다(로컬 이슈와 같은 방식)
+- **번호는 로컬 이슈 번호 그대로다** — 이슈 작업 하나에 로컬 MR 하나
+
+| 생성 계약 | 로컬 MR 에서 |
+|---|---|
+| 14 남은 작업 항목 | **그대로** — 계약 1 앞에 돈다. `- [ ]` 가 남았으면 파일을 쓰지 않고 멈춘다 |
+| 4 이미 있는 MR | **먼저 본다** — `wtflow-local-mr view L<N> --path` 가 경로를 찍으면(열림·닫힘 모두) 그 경로를 알리고 끝낸다. 덮어쓰지 않는다. 본문을 다시 받으려면 `--rewrite` |
+| 1 소스 브랜치 | **push 하지 않는다.** 스쿼시 브랜치 질문은 그대로 — 고른 쪽이 머리 `source` 와 계약 9 의 정리 문서 범위다 |
+| 5 `wtflow:merge` 먼저 | **부르지 않는다** — 합치는 `merge --local` 이 develop 을 먼저 받지 않는다(머지 커밋을 작업당 하나로). 충돌은 그 스킬이 합칠 때 푼다 |
+| 2 제목 | `wtflow-local-issue view L<N> --title` 그대로. `-t` 가 주어지면 그것 |
+| 3·6 force-push·비대화형 | 해당 없음 |
+| 7 이슈 연결·날짜 칸 | 해당 없음 — 파일 이름이 이슈 번호이고 로컬 이슈에는 날짜 칸이 없다 |
+| 8 `--draft` | **받지 않는다** — 붙었으면 무시하고 그 사실을 알린다 |
+| 9·10·11 본문 | **그대로** — 정리 문서 `--mr --no-fence`, 상한 대조, 파일 경유(`-F <본문파일>`), 못 얻으면 쓰지 않는다 |
+| 12 `--clean` | **하지 않는다** — 합치기(`merge --local`)가 이 워크트리에서 돌아야 한다. 붙었으면 무시하고 그 사실을 알린다 |
+| 13 `--step <N>` | **받지 않는다** — 파일이 이슈당 하나라 「N 까지」 를 담을 자리가 없다. 멈추고 `/wtflow:merge --local --step <N>` 을 알린다 |
+
+**쓴다** — 본문 파일이 준비되면 한 줄:
+
+```
+${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr new L<N> -t "<제목>" -F <본문파일> -s '<소스 브랜치>' -b <타깃>
+```
+
+- 종료 3 이면 그 사이 다른 세션이 이미 썼다 — 찍힌 경로를 알리고 끝낸다
+- 로컬 이슈 파일이 없으면 실패한다 — 사유를 그대로 전한다
+
+**출력** — 파일 경로 한 줄과 합치기 안내. 문장은 응답 언어로 옮겨 쓴다:
+
+```
+✓ 로컬 MR: <파일 경로>
+
+다음 단계 — 합치기:
+  /wtflow:merge --local         로컬 develop 에 합친 뒤 브랜치 정리
+  /wtflow:merge --local --close 로컬 develop 에 합치고 정리한 뒤 이슈 닫기
+  /wtflow:mr --remote           로컬 MR 대신 호스트 MR 로 올림
+```
+
 ## 재작성 모드 (`--rewrite`)
 
 이미 열린 MR 의 **본문(필요하면 제목)을 다시 쓴다.** 계약 4 가 손을 떼던 자리를 이 모드가 받는다
@@ -267,6 +313,7 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 - 대상 MR: `--iid` 가 있으면 그것, 없으면 계약 4 의 `glab mr list -s '<소스 브랜치>'` 결과
 - **0개면 중단** — 없는 MR 을 재작성할 수 없고, 만들지도 않는다(만들 거면 `--rewrite` 없이 부른다)
 - **2개 이상이면 되묻는다** — 엉뚱한 MR 을 덮어쓰지 않는다
+- **로컬 이슈 작업(`--remote` 없음)이면 대상은 로컬 MR 파일이다** — 아래 `### 로컬 MR 재작성`
 
 ### 계약을 어디까지 다시 타나
 
@@ -316,3 +363,16 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 - 상한 40줄은 `pr-convention.md` 의 `## 셀 수 있는 상한` 이 정한다
 - **바뀌는 줄이 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-predict-quiz.md` 의
   §1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 바뀌는 줄 원문과 수치. 셸 출력에만 두면 접혀서 안 보인다
+
+### 로컬 MR 재작성
+
+`## 로컬 MR` 이 쓴 `.claude/mrs/L<N>.md` 의 본문을 다시 받는다. 위 표의 계약을 그대로 타고, 다른 것은 셋이다.
+
+| 위 절차에서 | 로컬 MR 에서 |
+|---|---|
+| 대상 MR | `wtflow-local-mr view L<N> --state` — 없으면 중단(만들 거면 `--rewrite` 없이), **`closed` 면 중단** — 이미 합친 작업의 기록이다 |
+| 정리 문서 범위 | 머리 `source` 의 브랜치 — `wtflow-local-mr view L<N>` 로 읽는다. 쓸 때 고른 소스를 다시 고르지 않는다 |
+| 쓰기 (계약 6) | `WTFLOW_BODY_REWRITE=1 ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr edit L<N> -F <본문파일> [-t "<제목>"]` |
+
+- **환경변수를 빼면 훅(`guard-body-edit.sh`)이 막는다** — 호스트 MR 과 같은 계약이다. 확인 질문·상한 검사는 위 `### 확인 질문` 그대로
+- 파일을 Edit 도구로 고치지 않는다 — 훅이 못 보는 길이고, 격리 세션은 메인 체크아웃 경로를 어차피 못 쓴다

@@ -22,6 +22,7 @@
 # 본문 전체 재작성까지 덮어버린다.
 #
 # 로컬 이슈(#L<N>)도 같다 — 본문은 `wtflow-local-issue edit <L<N>> -F <파일>` 로만 바뀐다.
+# 로컬 MR(.claude/mrs/L<N>.md)도 같다 — `wtflow-local-mr edit <L<N>> -F <파일>`.
 # 파일을 Edit 도구로 직접 고치는 길은 이 훅이 못 본다(matcher 가 Bash) — 그래서 host-adapter 가 그 길을 금지한다.
 #
 # 판정 못 하면 통과시킨다(fail-open). 훅이 못 읽는 payload 때문에 작업이 서는 것이,
@@ -66,6 +67,9 @@ host_flag='(-d|-b|--description|--body|--body-file)([[:space:]]|=)'
 if printf '%s' "$cmd" | grep -Eq '(^|[[:space:]/])wtflow-local-issue[[:space:]]+edit'"$own"'-F([[:space:]]|$)'; then
   target='로컬 이슈'
   route='/wtflow:issue --rewrite L<N>'
+elif printf '%s' "$cmd" | grep -Eq '(^|[[:space:]/])wtflow-local-mr[[:space:]]+edit'"$own"'-F([[:space:]]|$)'; then
+  target='로컬 MR'
+  route='/wtflow:mr --rewrite'
 elif printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])(glab[[:space:]]+issue[[:space:]]+update|gh[[:space:]]+issue[[:space:]]+edit)'"$own$host_flag"; then
   target='이슈'
   route='/wtflow:issue --rewrite <N>'
