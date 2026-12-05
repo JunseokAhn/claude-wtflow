@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# wtflow-issue-check — 이슈 본문의 k 번째 체크박스 한 줄만 켠다 (호스트 이슈·로컬 이슈 공통)
+#
+# 사용법:
+#   wtflow-issue-check <N> <k> [--section <섹션 이름>] [-R <owner>/<repo>]
+#
+#   <N>       이슈 번호 — 정수(42)면 호스트 이슈, L<정수>(L3)면 로컬 이슈(wtflow-local-issue check 로 넘긴다)
+#   <k>       섹션 안에서 위에서 k 번째 체크박스 (1부터)
+#   --section 기본 `작업 항목`(옛 이름 `작업 계획` 도 받는다). 완료 조건이면 --section "완료 조건"
+#   -R        다른 저장소. 없으면 지금 디렉토리의 origin 으로 호스트를 판별한다
+#
+#   종료 0 = 켬(이미 켜져 있으면 그대로 두고 "이미 켜짐") · 1 = 실패(이유는 stderr) · 2 = 사용법 오류
+#
+# 왜 스크립트인가 — 체크박스 동기화는 예전에 `WTFLOW_CHECKBOX_SYNC=1 gh issue edit …` 처럼 센티넬을 붙여
+# 본문 차단 훅(hooks/guard-body-edit.sh)을 통과했다. 센티넬은 호출하는 쪽이 스스로 밝히는 글자라,
+# 본문 전체를 바꾸는 호출에 붙여도 훅이 구별하지 못했다(#20). 이 스크립트는 본문을 읽어 그 한 줄만 바꾼
+# 결과를 쓰므로, 「한 줄만 바뀐다」 를 호출자의 약속이 아니라 이 코드가 보장한다 — 그래서 센티넬이 필요 없다.
+#
+# 호스트 대응은 references/host-adapter.md 의 `## 이슈 명령 대응` 과 같다. 본문 필드가 GitHub 은 body,
+# GitLab 은 description 이다. Gitea(tea)는 본문 쓰기 명령이 확인되지 않아 실패로 끝낸다.
+
+set -uo pipefail
+
+die()   { printf 'wtflow-issue-check: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+[ $# -ge 2 ] || usage
+num=${1#\#}; k=$2; shift 2
+case $k in ''|*[!0-9]*|0) usage ;; esac
+
+section="작업 항목"
+repo=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --section) [ $# -ge 2 ] || usage; section=$2; shift 2 ;;
+    -R)        [ $# -ge 2 ] || usage; repo=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+
+# 로컬 이슈 — 같은 일을 하는 명령이 이미 있다
+case $num in
+  L[0-9]*)
+    exec "$(dirname "$0")/wtflow-local-issue" check "L${num#L}" "$k" --section "$section"
+    ;;
+  ''|*[!0-9]*) die "이슈 번호는 정수(42) 또는 L<정수>(L3) 꼴이어야 합니다: $num" ;;
+esac
+
+# 호스트 판별 — remote 주소의 호스트 부분만 본다 (host-adapter.md 의 `## 판별은 번호 → remote 주소 순서로`)
+# -R 에 호스트가 적혀 있으면(https://…·git@…:) 그 주소로, owner/repo 만이면 origin 의 호스트로 판별한다
+case $repo in
+  *://*|*@*:*) url=$repo ;;
+  *) url=$(git remote get-url origin 2>/dev/null) || die "origin remote 가 없습니다 — 로컬 이슈면 L<N> 으로 부르세요." ;;
+esac
+case $url in
+  *github.com*) host=github ;;
+  *gitlab*)     host=gitlab ;;
+  *) die "체크박스를 켤 호스트를 판별하지 못했습니다 ($url). 이 스크립트는 GitHub·GitLab 만 다룹니다 — 수동으로 켜세요." ;;
+esac
+
+tmpdir=$(mktemp -d) || die "임시 디렉토리를 만들지 못했습니다."
+trap 'rm -rf "$tmpdir"' EXIT
+before="$tmpdir/before.md"
+after="$tmpdir/after.md"
+
+# 본문 읽기 — 응답 JSON 에서 본문 필드를 그대로 꺼낸다. `gh -q .body` 는 끝에 줄바꿈을 더해,
+# 쓰고 나면 본문 끝 줄바꿈이 한 번 동기화할 때마다 늘어난다
+read_body() {   # <출력 파일>
+  case $host in
+    github) gh issue view "$num" ${repo:+-R "$repo"} --json body > "$tmpdir/issue.json" ;;
+    gitlab) glab issue view "$num" ${repo:+-R "$repo"} --output json > "$tmpdir/issue.json" ;;
+  esac || die "이슈 #$num 본문을 읽지 못했습니다 ($host)."
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.stdout.write(d.get("body") or d.get("description") or "")' \
+    "$tmpdir/issue.json" > "$1" || die "이슈 #$num 응답에서 본문을 꺼내지 못했습니다."
+}
+read_body "$before"
+
+# 그 섹션 안의 k 번째 체크박스 줄만 켠다 — wtflow-local-issue check 와 같은 규칙.
+# 줄 끝(\r\n 포함)과 본문 끝 줄바꿈 유무를 그대로 둔다 — 바뀌는 것은 그 줄의 `[ ]` 세 글자뿐이다
+python3 - "$before" "$after" "$k" "$section" <<'PY'
+import re, sys
+src, dst, k, sec = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+lines = open(src, encoding="utf-8", newline="").read().splitlines(keepends=True)
+insec = found = False
+c = 0
+for i, line in enumerate(lines):
+    body = line.rstrip("\r\n")
+    if body.startswith("## "):
+        h = body[3:].strip()
+        insec = h == sec or (sec == "작업 항목" and h == "작업 계획")
+        found = found or insec
+        continue
+    if insec and re.match(r"- \[[ xX]\] ", body):
+        c += 1
+        if c == k:
+            if body[3] in "xX":
+                sys.exit(5)
+            lines[i] = "- [x]" + line[5:]
+            open(dst, "w", encoding="utf-8", newline="").write("".join(lines))
+            sys.exit(0)
+sys.exit(4 if found else 3)
+PY
+case $? in
+  0) ;;
+  3) die "이슈 #$num 에 ## $section 섹션이 없습니다." ;;
+  4) die "이슈 #$num 의 ## $section 에 $k 번째 체크박스가 없습니다." ;;
+  5) echo "이슈 #$num ## $section $k 번째 — 이미 켜짐"; exit 0 ;;
+  *) die "이슈 #$num 본문을 고치지 못했습니다." ;;
+esac
+
+# 쓰기 직전 다시 읽어 그사이 바뀌었는지 본다 — 바뀌었으면 옛 본문으로 덮지 않는다
+read_body "$tmpdir/recheck.md"
+cmp -s "$before" "$tmpdir/recheck.md" || die "이슈 #$num 본문이 그사이 바뀌었습니다 — 다시 실행하세요."
+
+# 쓰기
+case $host in
+  github) gh issue edit "$num" ${repo:+-R "$repo"} --body-file "$after" >/dev/null ;;
+  gitlab) glab issue update "$num" ${repo:+-R "$repo"} -d "$(cat "$after")" >/dev/null ;;
+esac || die "이슈 #$num 본문을 쓰지 못했습니다."
+
+echo "이슈 #$num ## $section $k 번째 — 켬"
