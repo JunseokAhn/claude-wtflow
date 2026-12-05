@@ -16,7 +16,9 @@ disable-model-invocation: true
 > accumulator(=워크트리 브랜치)는 `<prefix>/#<N>-<slug>`(N 은 호스트 이슈 `42` · 로컬 이슈 `L3`)이고,
 > mirror 는 그 뒤에 `-<NNN>`(3자리)이 붙은 것이다. 예전 이슈 없는 작업 `<prefix>/+<slug>` 도 지울 수 있다.
 
-작업이 끝난 워크트리와 거기 딸린 accumulator·mirror 를 지운다. 실제 삭제는 `wtflow-clean`
+작업이 끝난 워크트리와 거기 딸린 accumulator·mirror 를 지운다. 그 이슈의 브랜치가 하나도 안 남으면
+이슈 note(`~/.claude/notes/<group>/<repo>/issue-<N>.md`)도 함께 지운다 — 착수 전 계약을 적어 둔 파일이라
+작업이 끝나면 읽을 스킬이 없다. 실제 삭제는 `wtflow-clean`
 스크립트가 하고, 이 스킬은 **받은 인자를 그대로 넘겨 한 번 실행하고 그 출력을 원문으로
 옮기는 역할**만 맡는다.
 
@@ -43,8 +45,8 @@ disable-model-invocation: true
 | `develop` · `main` | 거부된다. 기본 브랜치는 명시해도 삭제 대상이 되지 않는다 |
 | `-e 8 9` · `--except 8 9` | 적은 작업**만 남기고** 현재 있는 나머지 작업 전부를 정리한다. 적는 형태는 위와 같다(이슈번호·작업 이름·브랜치명). 하나라도 못 찾으면 스크립트가 아무것도 지우지 않고 중단한다 |
 | `--merged` | 대상을 적지 않고 develop/main 에 들어간 작업 전부를 정리한다. 커밋된 Step(mirror)이 없는 작업은 시작 전으로 보고 건너뛰고, 미병합 작업은 워크트리까지 남긴다. 대상·`-e`·`-f`·`-M` 과 함께 주면 스크립트가 아무것도 지우지 않고 중단한다 |
-| `-m` | mirror(`-NNN`)만 삭제. 워크트리 브랜치는 남긴다 |
-| `-w` | 워크트리만 제거. 브랜치는 남긴다 |
+| `-m` | mirror(`-NNN`)만 삭제. 워크트리 브랜치와 이슈 note 는 남긴다 |
+| `-w` | 워크트리만 제거. 브랜치와 이슈 note 는 남긴다 |
 | `-M` | 삭제 전에 기본 브랜치로 머지. 머지 전에 origin 의 기본 브랜치를 받아 뒤처졌으면 fast-forward 로 맞추고, 갈라졌거나 origin 에 닿지 못하면 멈춘다. 머지 실패면 아무것도 안 지운다 |
 | `--no-sync` | `-M` 의 origin 비교를 건너뛰고 로컬 기본 브랜치 그대로 머지. 사용자가 로컬 기준으로 가겠다고 했을 때만 |
 | `-f` | 미병합 브랜치·더러운 워크트리까지 강제 |
@@ -129,3 +131,8 @@ disable-model-invocation: true
   PATH 에 자동으로 오르지 않고, 이 스킬도 사용자 터미널도 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-clean`
   으로 부른다. 본문의 `wtflow-clean` 은 이 스크립트의 이름이다
 - 정리 후 남은 워크트리 목록은 `git worktree list` 로 확인한다
+- **이슈 note 를 지우는 조건** — 그 이슈의 브랜치(작업·mirror·스쿼시)가 하나도 안 남았을 때만. 미보존이라 건너뛴 브랜치가
+  있으면 「이슈 note 남김」 으로 알리고 둔다. 경로의 `<group>/<repo>` 는 origin 주소에서 뽑으므로 origin 이 없으면 대상이 없다
+  - `merge --local`(`-M`)·`mr --clean` 도 이 스크립트로 정리하므로 같이 적용된다
+  - 마일스톤 note 와 로컬 이슈 파일(`.claude/issues/`)은 지우지 않는다 — 마일스톤 note 는 같은 마일스톤의 다른 이슈가
+    아직 읽고, 로컬 이슈 파일은 닫을 때 `closed/` 로 옮겨 기록으로 남는다
