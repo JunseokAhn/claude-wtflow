@@ -107,15 +107,15 @@ git branch --list '*/#<N>' '*/#<N>-*' --format='%(refname:short)'
 
    | 현재 브랜치 | 처리 |
    |---|---|
-   | accumulator(`<prefix>/#<N>`) | 그 자리에서 머지한다 — 아무것도 옮기지 않는다 |
+   | accumulator(`<prefix>/#<N>-<slug>`) | 그 자리에서 머지한다 — 아무것도 옮기지 않는다 |
    | mirror(`-<NNN>`) | accumulator 워크트리로 세션을 옮긴 뒤 머지한다 (아래 절차) |
    | 기본 브랜치 · detached | 보고하고 멈춘다 |
 
    **mirror 에서 옮겨 가는 절차** — 네 단계이고, 중간에 실패하면 멈춘다:
 
-   1. **accumulator 이름을 뗀다** — mirror 이름 끝의 `-<NNN>` **하나만** 잘라낸다.
-      `feat/#70-004` → `feat/#70`.
-      ⚠️ 예전 꼴은 slug 에도 숫자가 들어가므로 **끝의 `-[0-9][0-9][0-9]` 에만** 건다
+   1. **accumulator 를 찾는다** — mirror 이름에서 이슈 번호를 읽어 그 이슈의 accumulator 를 찾는다(`### 원본이 작업이면` 의 찾는 법).
+      `feat/#70-004` → `feat/#70-brush-smallmask-rle-format`. 이름 끝의 `-<NNN>` 을 떼는 것으로는 안 된다 — 새 꼴 mirror 에는 slug 가 없다
+      - 예전 꼴 mirror(`feat/#70-brush-smallmask-rle-format-004`)도 같은 찾기로 같은 accumulator 가 나온다
    2. **워크트리를 찾는다** — `git worktree list --porcelain` 에서 그 브랜치가 체크아웃된 경로.
       `git branch --list` 의 `+` 마커로 판정하지 않는다 — 어느 경로인지를 알려주지 않는다
    3. **없으면 붙인다** — 브랜치는 살아 있는데 워크트리만 없는 상태는 정상 경로다
@@ -198,7 +198,7 @@ git branch --list '*/#<N>' '*/#<N>-*' --format='%(refname:short)'
    ```
    git rev-parse --abbrev-ref HEAD                  # accumulator 이름
    git rev-parse HEAD                               # 작업 tip — 머지 판정에 쓴다
-   git branch --list '<accumulator>-[0-9][0-9][0-9]'   # --close 면 — 커밋된 Step (스크립트가 지우기 전에)
+   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-mirror-state   # --close 면 — mirror 줄이 커밋된 Step (스크립트가 지우기 전에)
    git log --reverse --format=%cs '<기본브랜치>..<accumulator>'   # --close 면 — 첫 줄이 첫 커밋 날짜 (계약 9)
    ```
    그 뒤 `--clean` 여부로 갈린다:
@@ -287,7 +287,7 @@ git branch --list '*/#<N>' '*/#<N>-*' --format='%(refname:short)'
 
    ### 작업 항목 N 까지만 (`--step <N>`)
 
-   **작업 항목 N 을 닫은 분기(`<accumulator>-00N`)의 tip 까지만 머지하고 아무것도 지우지 않는다.**
+   **작업 항목 N 을 닫은 분기(`<mirror base>``-00N`)의 tip 까지만 머지하고 아무것도 지우지 않는다.**
    그 분기 tip 이 곧 「작업 항목 N 까지」 의 경계다(`worktree-discipline.md` 의 Step 모델). 남은 항목은 같은
    워크트리에서 이어 가고, 마지막에 `--step` 없이 다시 부르면 나머지가 합쳐진다(`--clean` 이면 정리도).
    ```

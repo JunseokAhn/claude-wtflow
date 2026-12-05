@@ -28,7 +28,7 @@ const BASES = ['origin/develop', 'develop', 'origin/main', 'main']
 const MIRROR = /-(\d{3})$/
 
 /**
- * 작업 브랜치(accumulator) — `<prefix>/#<N>` 또는 예전 꼴 `<prefix>/#<N>-<slug>`(N 은 `94` · `L3`).
+ * 작업 브랜치(accumulator) — `<prefix>/#<N>-<slug>` 또는 slug 없는 `<prefix>/#<N>`(N 은 `94` · `L3`).
  * 번호 뒤는 끝이거나 `-` 여야 한다 — 막지 않으면 `#83` 작업이 `#830` 브랜치를 제 것으로 읽는다(#83)
  */
 const WORK = /^[^/]+\/#(L?\d+)(?:-.+)?$/
@@ -174,7 +174,7 @@ async function mirrorsOf($: EngineInterface, accumulator: string): Promise<Mirro
     .map(([name, tip]) => ({ name: name ?? '', step: Number(MIRROR.exec(name ?? '')?.[1]), tip: tip ?? '' }))
 }
 
-/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>` · `#L<N>`)가 아니면 그 밖의 표시(outside) */
+/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>-<slug>`)가 아니면 그 밖의 표시(outside) */
 async function compute($: EngineInterface): Promise<Progress | null> {
   const work = await workBranch($)
   if (work === null) return outside($)

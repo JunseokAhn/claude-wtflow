@@ -14,7 +14,7 @@ disable-model-invocation: true
 한 작업 항목 안에 진단·재시도 커밋이 쌓이면 브랜치 이력을 리뷰하기 어렵다. 접을 단위는
 이미 있다 — mirror `-<NNN>` 이 작업 항목 경계를 선언하고 있다.
 
-**원본을 고치지 않는다.** 접은 결과는 `<accumulator>-squash` 라는 **별도 브랜치**로 나가고,
+**원본을 고치지 않는다.** 접은 결과는 `<mirror base>``-squash` 라는 **별도 브랜치**로 나가고,
 accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wtflow:step` 계약 3 의
 `history 재작성 절대 금지` 와 mirror 불변식(`최상단 mirror = worktree tip`)을 건드리지 않는다.
 
@@ -55,7 +55,7 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
 **셸 명령은 `worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이. 워크트리에 격리된 세션은 그 밖의 꼴을 실행 전에 거부한다.
 
 1. **원본을 건드리지 않는다** — accumulator·mirror 를 체크아웃하지도, `-f` 로 옮기지도,
-   reset·rebase·amend 하지도 않는다. 이 스킬이 쓰는 ref 는 `<accumulator>-squash` 하나뿐이다.
+   reset·rebase·amend 하지도 않는다. 이 스킬이 쓰는 ref 는 `<mirror base>``-squash` 하나뿐이다(`<mirror base>` 는 `wtflow-mirror-state` 의 `mirrorbase` 줄).
    - 워크트리 브랜치에서 떠나지 않는다(`worktree-discipline.md` 의 행동 정책)
 
 2. **되돌릴 근거는 accumulator 자신이다 — 백업 ref 를 따로 두지 않는다.** 계약 1 이 원본을
@@ -86,17 +86,17 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
    번호라 커밋 순서와 다를 수 있다(Step 6 을 Step 4 보다 먼저 커밋). `step` 단위의 구간은
    `git merge-base --is-ancestor` 로 줄을 세워 만든다.
    ```
-   git branch --list '<accumulator>-[0-9][0-9][0-9]' --format='%(refname:short)'
+   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-mirror-state      # mirror 줄 — 두 꼴(`<prefix>/#<N>-NNN`·예전 꼴)을 다 낸다
    ```
    - mirror 가 accumulator tip 의 조상이 아니면 그 mirror 는 **구간에서 뺀다** — 갈라진 갈래라
      한 줄로 못 세운다. 뺀 사실을 미리보기에 적는다
    - 최상단 mirror 뒤에 커밋이 더 있으면(비-Step chore 등) **마지막 구간에 붙는다**
 
-5. **스쿼시 브랜치는 accumulator 당 하나** — `<accumulator>-squash`. 이미 있으면 **덮어쓴다**.
+5. **스쿼시 브랜치는 accumulator 당 하나** — `<mirror base>``-squash`. 이미 있으면 **덮어쓴다**.
    - 이름 규칙과 `-squash-2` 를 만들면 안 되는 이유는 `worktree-discipline.md` 의
      `## 브랜치 이름 규칙 (세 종류, 역할이 다르다)` 가 갖는다
    - 덮어쓰기 전에 기존 스쿼시 브랜치가 어디를 가리켰는지 계약 9 요약에 적는다
-   - **덮어쓰기는 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-move-branch "<accumulator>-squash" <접은 마지막 커밋>` 으로 한다.**
+   - **덮어쓰기는 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-move-branch "<mirror base>-squash" <접은 마지막 커밋>` 으로 한다.**
      `git branch -f` 는 그 브랜치를 다른 워킹트리가 체크아웃 중이면 거부하는데(리뷰하려고 열어 두는
      자리다), 접은 커밋은 옛 tip 의 자손이 아니라 mirror 처럼 FF 머지로 올릴 수도 없다.
      그 스크립트가 물린 워킹트리에서 `checkout -B` 로 갈아끼운다 — 리뷰용 산출물이라
@@ -131,14 +131,14 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
    ```
    - **계약 3 대로 접었으면 이 둘은 구조적으로 같다** — 그래도 대조한다. 구간 경계를 잘못
      세워 마지막 구간이 tip 이 아닌 커밋에서 끝나면 조용히 달라지는데, 그걸 잡는 자리가 여기다
-   - 어긋나면 **`<accumulator>-squash` 를 만들지도 옮기지도 않는다.** 두 해시와 어느 구간이
+   - 어긋나면 **`<mirror base>``-squash` 를 만들지도 옮기지도 않는다.** 두 해시와 어느 구간이
      마지막이었는지를 보고하고 멈춘다
    - 만들어 둔 커밋 오브젝트는 ref 가 안 붙어 GC 가 걷어간다 — 따로 지우지 않는다
    - **이 대조는 `--dry-run` 에서도 돈다.** 미리보기가 거짓이면 미리보기의 의미가 없다
 
 8. **미리보기 → 확인 → 생성 순서를 지킨다.** `--dry-run` 이 아니어도 **항상 미리보기를 먼저 낸다**:
    ```
-   feat/#37  15커밋  →  feat/#37-squash  4커밋
+   feat/#37-commit-squash-skill  15커밋  →  feat/#37-squash  4커밋
 
      -001  252cd91 feat(worktree): 스쿼시 브랜치 이름 규칙 신설 …            (1커밋)
      -002  a1b2c3d feat(squash): 커밋 스쿼시 스킬 신설                      (7커밋 접힘)

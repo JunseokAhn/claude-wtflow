@@ -42,9 +42,9 @@ wtflow가 자동으로 브랜치를 생성합니다.
 
 | 이슈 | 워크트리 | 브랜치 | 커밋 |
 |---|---|---|---|
-| 작업항목1 | `feat/#1` | `feat/#1-001` | commit1<br>commit2 |
-| 작업항목2 | `feat/#1` | `feat/#1-002` | commit3 |
-| 작업항목3 | `feat/#1` | `feat/#1-003` | commit4<br>commit5 |
+| 작업항목1 | `feat/#1-wtflow-intro` | `feat/#1-001` | commit1<br>commit2 |
+| 작업항목2 | `feat/#1-wtflow-intro` | `feat/#1-002` | commit3 |
+| 작업항목3 | `feat/#1-wtflow-intro` | `feat/#1-003` | commit4<br>commit5 |
 
 작업 브랜치에서 입력하면 세션 이름이 `#<이슈번호>-<작업 이름>` 으로 붙습니다. iTerm 탭에도 띄우려면 프로필 설정 General → Title 의 "Applications in terminal may change the title" 을 켜 주세요.
 
@@ -116,7 +116,7 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 | `/wtflow:mr` | 스킬이 직접 |
 | `gh pr create` · `glab mr create` · `tea pr create` 직접 호출 | 훅(`hooks/guard-issueless-mr.sh`)이 막고 같은 질문으로 돌림 |
 
-- **역작성** — `/wtflow:issue --from-commits` 가 커밋에서 이슈를 쓰고 브랜치 이름을 `<prefix>/#<N>` 으로 바꿉니다. MR 은 그 이슈에 엮입니다
+- **역작성** — `/wtflow:issue --from-commits` 가 커밋에서 이슈를 쓰고 브랜치 이름을 `<prefix>/#<N>-<slug>` 로 바꿉니다. MR 은 그 이슈에 엮입니다
 - **그대로 올림** — 지금처럼 올라갑니다. 팀이 이슈 없는 MR 을 허용하는 정책은 그대로입니다
 - 이슈 번호가 붙은 작업 브랜치(mirror·squash 포함)와 develop·main·master 를 소스로 한 릴리스 MR 은 묻지 않습니다
 
@@ -130,7 +130,7 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 |---|---|---|
 | 만들기 | `/wtflow:issue "<설명>"` | `/wtflow:issue --local "<설명>"` — remote 가 없으면 물어봅니다 |
 | 자리 | GitHub·GitLab·Gitea | 메인 체크아웃 `.claude/issues/L<N>.md` (닫으면 `closed/`) — 커밋되지 않습니다 |
-| 브랜치 | `feat/#42` | `feat/#L3` |
+| 브랜치 | `feat/#42-dark-mode` | `feat/#L3-dark-mode` |
 | 마일스톤 | 호스트 마일스톤 | `/wtflow:milestone --local` — 로컬 이슈만 묶고 착수 표는 마일스톤 note 안에 |
 | MR | 호스트 MR | 로컬 MR `.claude/mrs/L<N>.md` — 본문은 호스트 MR 과 같고 커밋되지 않습니다. 호스트에 올리려면 `/wtflow:mr --remote` |
 | 합치기 | 호스트에서 MR 머지 | `/wtflow:merge --into develop --clean` — 합친 뒤 로컬 MR 을 `closed/` 로 옮깁니다 |

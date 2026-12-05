@@ -2,7 +2,7 @@
 #
 # PostToolUse(Bash) — 스킬을 거치지 않은 커밋 뒤 최상단 mirror 를 tip 까지 끌어올린다.
 #
-# mirror 분기(`<accumulator>-<NNN>`) 생성·FF 는 wtflow:step 절차 안에만 있다. 그런데 "커밋 직전에
+# mirror 분기(`<prefix>/#<N>-<NNN>`, 예전 꼴 `<accumulator>-<NNN>`) 생성·FF 는 wtflow:step 절차 안에만 있다. 그런데 "커밋 직전에
 # 묻지 않는다" 규율은 스킬이 끝난 뒤에도 컨텍스트에 남아, 자연어로 이어간 태스크에서 모델이
 # 스킬 대신 `git commit` 을 직접 쳤다. 커밋만 나고 mirror 가 4커밋 뒤처진 사고가 있었다(#47).
 #
@@ -72,7 +72,7 @@ common_dir=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 
 # linked worktree 에서만 — 메인 체크아웃은 두 값이 같다
 [ "$git_dir" = "$common_dir" ] && exit 0
 
-# accumulator 인가 — `<prefix>/#<N>`·예전 꼴 `<prefix>/#<N>-<slug>`(N 은 42 · L3), `-<NNN>`·`-squash` 로 끝나지 않는 것.
+# accumulator 인가 — `<prefix>/#<N>-<slug>`·slug 없는 `<prefix>/#<N>`(N 은 42 · L3), `-<NNN>`·`-squash` 로 끝나지 않는 것.
 # 예전 이슈 없는 작업 `<prefix>/+<slug>` 도 이전할 때까지는 mirror 를 맞춰 준다
 branch=$(git -C "$target" symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
 case "$branch" in

@@ -4,7 +4,7 @@
 # 사용법: wtflow-clean [옵션] [이슈번호|작업이름|작업브랜치 ...]
 #
 # 기본 동작: 이슈 N 의 브랜치를 모두 삭제하고 워크트리를 제거.
-#   삭제 대상  = 워크트리 브랜치 <prefix>/#<N> (= accumulator = 이슈 마커, 예전 꼴 <prefix>/#<N>-<slug>),
+#   삭제 대상  = 워크트리 브랜치 <prefix>/#<N>-<slug> (= accumulator = 이슈 마커),
 #                그들의 미러 -NNN (예: fix/#42-001 … 3자리),
 #                스쿼시 브랜치 -squash (예: fix/#42-squash)
 #                스쿼시 브랜치를 남기지 않는 이유: accumulator 만 지우면 접기 전 원본 커밋이
@@ -439,7 +439,7 @@ merge_run() {
 # 이슈 번호 N → 작업 브랜치 역추적 (브랜치/위치 무관)
 resolve_by_number() {
   local num="$1" cands wt_br
-  # 후보: 워크트리 브랜치 <prefix>/#<N> · 예전 꼴 <prefix>/#<N>-<slug> (= accumulator).
+  # 후보: 워크트리 브랜치 <prefix>/#<N>-<slug> (= accumulator).
   # 미러 -NNN 과 스쿼시 브랜치 -squash 는 제외 — 둘 다 accumulator 이름에 접미만 붙인 것이라
   # 접미로 안 거르면 후보가 여럿이 되어 대표 선정이 엉뚱한 브랜치를 집는다.
   cands=$(git for-each-ref --format='%(refname:short)' refs/heads \
@@ -546,7 +546,7 @@ if [ "$marker_only" != 1 ]; then
   인자를 생략하면 '현재 체크아웃된 브랜치' 가 대상입니다. 워크트리 밖(메인 체크아웃)에서
   인자 없이 불렀다면 그 브랜치가 잡힌 것이니, 지우려는 이슈번호·작업이름·브랜치명을 주세요."
   fi
-  # 세션이 워크트리 안에 있으면 target 은 대개 워크트리 브랜치 <prefix>/#<N> 다.
+  # 세션이 워크트리 안에 있으면 target 은 대개 워크트리 브랜치 <prefix>/#<N>-<slug> 다.
   # 그게 곧 정리 대상이라 막지 않는다 — 안전 판정은 뒤의 is_preserved(develop/main 병합) 몫.
   case "$target_branch" in
     *-[0-9][0-9][0-9]) ;;                           # 미러를 직접 지정한 경우
