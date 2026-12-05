@@ -85,7 +85,7 @@ This session is isolated in the worktree <경로>, but this command is too compl
 | | 누가 쓰나 | 갱신 | 왜 |
 |---|---|---|---|
 | `<repo>/issue-<N>.md` | `/wtflow:issue` 이슈당 1회 | ❌ **안 한다** | 이슈 하나짜리라 진실원(이슈 본문)이 따로 있다 |
-| `_milestone/<iid>-<slug>.md` | `/wtflow:milestone` | ✅ **진행 중 고친다** | 여러 이슈가 같은 실체를 봐야 해서 현행이어야 한다 |
+| `_milestone/open/<iid>-<slug>.md` | `/wtflow:milestone` | ✅ **진행 중 고친다** | 여러 이슈가 같은 실체를 봐야 해서 현행이어야 한다 |
 
 둘 다 `~/.claude/notes/<group>/` 아래 있다. `/wtflow:plan` 은 **둘 다 읽기만** 한다.
 
