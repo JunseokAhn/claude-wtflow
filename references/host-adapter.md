@@ -71,6 +71,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | 이슈 본문·제목 조회 | `gh issue view <N> --json body,title` | `glab issue view <N> --output json` | `tea issue <N> --output json` | `wtflow-local-issue view L<N>` — `--body`·`--title` 로 한 칸만 |
 | 이슈 생성 | `gh issue create -t … -l … -F <파일>` | `glab issue create -t … -l … -d "…"` | `tea issue create -t … -l …` | `wtflow-local-issue new -t … -l … -F <파일>` — 만든 번호 `L<N>` 한 줄 |
 | 이슈 본문 쓰기 | `gh issue edit <N> --body-file <파일>` | `glab issue update <N> -d "$(cat <파일>)"` | `tea issue edit <N>` | `wtflow-local-issue edit L<N> -F <파일>` |
+| 이슈 체크박스 한 줄 켜기 | `wtflow-issue-check <N> <k> [--section <섹션>]` | 같은 스크립트 | 없음 — 본문 쓰기 명령 미확인, 수동 | `wtflow-issue-check L<N> <k>` — `check` 로 넘김 |
 | 이슈 닫기 | `gh issue close <N>` | `glab issue close <N>` | `tea issue close <N>` | `wtflow-local-issue close L<N>` — `closed/` 로 이동 |
 | 이슈 담당자 지정 — 자기 | `gh issue edit <N> --add-assignee @me` | `glab issue update <N> --assignee <사용자>` — 사용자 이름은 `glab api user` 의 `username`, 미확인 | `tea issues edit <N> --add-assignees <사용자>` — 미확인 | 없음 — 이 PC 에만 있어 담당자가 늘 자기다 |
 | 이슈 담당자 해제 — 남 | `gh issue edit <N> --remove-assignee <계정>` | `glab issue update <N> --unassign` — 미확인 | 미확인 | 없음 |
@@ -120,7 +121,8 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
   본문 쓰기는 본문 차단 훅이 지켜야 한다. 훅은 Bash 명령만 본다(`hooks/hooks.json` 의 `PreToolUse` matcher)
 - **본문 쓰기는 호스트와 같은 계약이다** — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`(재작성) 을 붙이고 그 경로는 `wtflow:issue --rewrite` 하나다
 - **체크박스는 `edit` 가 아니라 `check` 로 켠다** — `check L<N> <k>` 는 `## 작업 항목` 의 k 번째, `--section "완료 조건"` 이면
-  그 섹션의 k 번째 한 줄만 켠다. 한 줄만 바꾸는 명령이라 센티넬이 필요 없다
+  그 섹션의 k 번째 한 줄만 켠다. 한 줄만 바꾸는 명령이라 센티넬이 필요 없다.
+  스킬은 호스트 이슈와 같은 `wtflow-issue-check L<N> <k>` 로 부른다 — 그 스크립트가 이 명령으로 넘긴다
 - **표의 `없음` 칸은 건너뛰는 것이 정상 경로다** — 담당자·날짜·댓글이 없다. 경고하지 않는다
 - **마일스톤은 로컬 마일스톤에만 배정한다** — `wtflow-local-issue milestone L<N> L<M>`(`## 마일스톤`). 호스트 마일스톤에는 못 넣는다
 - **로컬은 `--local` 로 켠다** — `/wtflow:issue --local` 이면 호스트가 있어도 묻지 않고 로컬이다.

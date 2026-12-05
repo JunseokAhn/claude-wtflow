@@ -36,20 +36,13 @@ note() {                                   # 모델에게만 보이는 알림 �
 
 payload=$(cat)
 
-# command·cwd 추출 — 문자열 이스케이프가 섞이므로 손 파싱하지 않는다.
-if command -v jq >/dev/null 2>&1; then
-  cmd=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
-  cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null) || exit 0
-elif command -v python3 >/dev/null 2>&1; then
-  cmd=$(printf '%s' "$payload" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("tool_input",{}).get("command",""))
-except Exception: pass' 2>/dev/null) || exit 0
-  cwd=$(printf '%s' "$payload" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("cwd",""))
-except Exception: pass' 2>/dev/null) || exit 0
-else
-  exit 0                                   # 파서 없음 → fail-open
-fi
+# command·cwd 추출 — 문자열 이스케이프가 섞이므로 손 파싱하지 않는다. jq·python3 없이 POSIX awk 로 읽는다
+# (맥·리눅스·윈도우 Git Bash 공통 — hooks/lib/json.awk)
+command -v awk >/dev/null 2>&1 || exit 0   # awk 없음 → fail-open
+lib=$(dirname "$0")/lib
+jget() { printf '%s' "$1" | LC_ALL=C awk -v path="$2" -f "$lib/json.awk" -f "$lib/json-get.awk" 2>/dev/null; }
+cmd=$(jget "$payload" tool_input.command) || exit 0
+cwd=$(jget "$payload" cwd) || exit 0
 
 [ -n "$cmd" ] || exit 0
 

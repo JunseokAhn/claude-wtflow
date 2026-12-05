@@ -257,9 +257,9 @@ description: >-
       - **git log** : 그 항목의 Step 커밋이 기본 브랜치에 들어갔다 — 계약 8 에서 읽은 mirror
         `-<NNN>` 의 번호, 또는 `git log '<기본브랜치>'` 에서 그 항목을 구현한 커밋
       - **세션 맥락** : 이 세션에서 그 항목을 구현해 커밋한 기록
-   3. **끝난 줄만 켠다** — `wtflow:step` 의 체크박스 동기화와 같은 경로다. 호출마다 `- [ ]` 한 줄만
-      `- [x]` 로 바꾸고, 앞에 `WTFLOW_CHECKBOX_SYNC=1` 을 붙인다(`body-rewrite.md`).
-      **로컬 이슈(`L<N>`)면 본문을 쓰지 않고 `wtflow-local-issue check L<N> <k>` 로 한 줄만 켠다**(`host-adapter.md` 의 `## 로컬 이슈`).
+   3. **끝난 줄만 켠다** — `wtflow:step` 의 체크박스 동기화와 같은 경로다. 줄마다
+      `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-issue-check <N> <k>` 로 그 한 줄만 `- [x]` 로 바꾼다 — 호스트 이슈·로컬 이슈(`L<N>`) 공통.
+      이슈 수정 명령을 직접 부르지 않는다 — 본문 차단 훅이 막고, 예전 `WTFLOW_CHECKBOX_SYNC=1` 센티넬은 없앴다(`body-rewrite.md`).
       근거를 못 찾은 줄은 **추측해서 켜지 않는다**
    4. **`작업 항목` 이 전부 `- [x]` 면 닫는다.** 하나라도 남으면 닫지 않고 그 줄과 근거를 못 찾았다는
       사실을 알린다
