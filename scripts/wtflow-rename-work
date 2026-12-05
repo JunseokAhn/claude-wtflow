@@ -2,8 +2,8 @@
 # wtflow-rename-work — 작업 하나의 이름을 통째로 바꾼다: accumulator · mirror(-NNN) · 스쿼시(-squash) · 워크트리 경로
 #
 # 사용법: wtflow-rename-work <옛 accumulator> <새 accumulator>
-#   예)  wtflow-rename-work 'feat/+dark-mode'  'feat/#L3'   # 예전 +slug 작업을 로컬 이슈로
-#        wtflow-rename-work 'feat/#L3'         'feat/#95'   # 로컬 이슈를 호스트 이슈로
+#   예)  wtflow-rename-work 'feat/+dark-mode'     'feat/#L3-dark-mode'   # 예전 +slug 작업을 로컬 이슈로
+#        wtflow-rename-work 'feat/#L3-dark-mode'  'feat/#95-dark-mode'   # 로컬 이슈를 호스트 이슈로 — feat/#L3-001 → feat/#95-001
 #
 # 이슈 번호가 바뀌는 자리는 둘이다 — 예전 이슈 없는 작업(+slug)을 이슈로 옮길 때, 로컬 이슈를 호스트 이슈로
 # 옮길 때. 둘 다 작업물·커밋은 그대로 두고 이름만 바꾼다. 하나씩 손으로 바꾸면 mirror 하나만 빠져도
@@ -33,7 +33,7 @@ ref_exists() { git show-ref --verify --quiet "refs/heads/$1"; }
 
 # 번호 뒤는 끝이거나 `-<slug>`(예전 꼴) — `feat/#95x` 처럼 번호 뒤에 바로 글자가 붙으면 번호를 못 읽는다
 printf '%s' "$new" | grep -Eq '^[^/]+/#L?[0-9]+(-.+)?$' \
-  || die "새 이름은 <prefix>/#<N> 꼴이어야 합니다(예전 꼴 <prefix>/#<N>-<slug> 도 받음): $new"
+  || die "새 이름은 <prefix>/#<N>-<slug> 꼴이어야 합니다(slug 없는 <prefix>/#<N> 도 받음): $new"
 printf '%s' "$new" | grep -Eq -- '-([0-9]{3}|squash)$' && die "새 이름이 -NNN·-squash 로 끝나면 accumulator 로 안 읽힙니다: $new"
 ref_exists "$old" || die "옛 accumulator 가 없습니다: $old"
 
@@ -69,7 +69,8 @@ wt_old=$(git worktree list --porcelain | awk -v b="refs/heads/$old" '
 rest=${new#*/}; rest=${rest#\#}
 num_old=${old_short#*/}; num_old=${num_old#\#}
 num_new=${new_short#*/}; num_new=${num_new#\#}
-if [ -n "$wt_old" ] && [ "$(basename "$wt_old")" = "$num_old" ]; then rest=$num_new; fi
+# 예전 이슈 없는 작업(+slug)·slug 없는 작업 브랜치에서 오면 경로도 번호만이다
+if [ "$old_short" = "$old" ] || { [ -n "$wt_old" ] && [ "$(basename "$wt_old")" = "$num_old" ]; }; then rest=$num_new; fi
 wt_new="$main_root/.claude/worktrees/$rest"
 if [ -n "$wt_old" ] && [ "$wt_old" != "$wt_new" ] && [ -e "$wt_new" ]; then
   die "옮길 경로가 이미 있습니다: $wt_new"
