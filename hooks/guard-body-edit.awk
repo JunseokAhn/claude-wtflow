@@ -3,7 +3,7 @@
 # 입력 : PreToolUse payload JSON (stdin)
 # 출력 : 막을 명령이 있으면 `<대상>\t<안내 경로>` 한 줄. 없으면 아무것도 안 찍는다
 #
-# POSIX awk 만 쓴다 — python3·jq 없이 맥·리눅스·윈도우(Git Bash)에서 그대로 돈다.
+# POSIX awk 만 쓴다 — python3·jq 없이 맥·리눅스·윈도우(Git Bash)에서 그대로 돈다. payload 읽기는 hooks/lib/json.awk.
 # gawk 전용 기능(gensub·length(배열)·문자열 split(s, a, ""))을 쓰지 않는다.
 #
 # 명령 문자열 전체를 정규식으로 훑으면 커밋 메시지·echo 인자·heredoc 본문 안에 그 글자가 있기만 해도 막혔다(#20).
@@ -34,70 +34,10 @@ BEGIN {
 { payload = payload $0 "\n" }
 
 END {
-  cmd = json_command(payload)
+  cmd = json_get(payload, "tool_input.command")   # hooks/lib/json.awk
   if (cmd == "") exit 0
   hit = judge(cmd, 0)
   if (hit != "") print hit
-}
-
-# ── payload 에서 tool_input.command 꺼내기 ──────────────────────────────
-
-function json_command(s,    n, i, c, depth, r, j, p1, p2, p, rest) {
-  n = length(s); depth = 0
-  for (i = 1; i <= n; i++) {
-    c = substr(s, i, 1)
-    if (c == "{" || c == "[") { depth++; JK[depth] = ""; continue }
-    if (c == "}" || c == "]") { depth--; continue }
-    if (c != "\"") continue
-    # 문자열 — 다음 `"`·`\` 까지 건너뛴다
-    i++; r = ""
-    while (i <= n) {
-      rest = substr(s, i)
-      p1 = index(rest, "\""); p2 = index(rest, "\\")
-      if (!p1) { i = n + 1; break }
-      if (p2 && p2 < p1) { r = r substr(rest, 1, p2 + 1); i += p2 + 1; continue }
-      r = r substr(rest, 1, p1 - 1); i += p1 - 1
-      break
-    }
-    j = i + 1
-    while (j <= n && index(" \t\r\n", substr(s, j, 1))) j++
-    if (substr(s, j, 1) == ":") { JK[depth] = r; i = j; continue }      # 키
-    if (depth == 2 && JK[1] == "tool_input" && JK[2] == "command") return json_unescape(r)
-  }
-  return ""
-}
-
-function json_unescape(r,    out, p, d, code) {
-  out = ""
-  while ((p = index(r, "\\")) > 0) {
-    out = out substr(r, 1, p - 1)
-    d = substr(r, p + 1, 1)
-    if (d == "n") out = out "\n"
-    else if (d == "t") out = out "\t"
-    else if (d == "r") out = out "\r"
-    else if (d == "b" || d == "f") out = out " "
-    else if (d == "u") {
-      code = hexval(substr(r, p + 2, 4))
-      if (code == 10) out = out "\n"
-      else if (code == 9) out = out "\t"
-      else if (code >= 32 && code < 127) out = out sprintf("%c", code)
-      else out = out "?"                  # ASCII 밖 글자는 판정에 쓰이지 않는다
-      r = substr(r, p + 6); continue
-    }
-    else out = out d
-    r = substr(r, p + 2)
-  }
-  return out r
-}
-
-function hexval(h,    v, i, c) {
-  v = 0; h = tolower(h)
-  for (i = 1; i <= length(h); i++) {
-    c = index("0123456789abcdef", substr(h, i, 1))
-    if (!c) return 63
-    v = v * 16 + c - 1
-  }
-  return v
 }
 
 # ── 명령 나누기 ────────────────────────────────────────────────────────

@@ -35,7 +35,8 @@ set -u
 SENTINEL_REWRITE='WTFLOW_BODY_REWRITE=1'
 
 command -v awk >/dev/null 2>&1 || exit 0
-hit=$(awk -f "$(dirname "$0")/guard-body-edit.awk" 2>/dev/null) || exit 0
+dir=$(dirname "$0")
+hit=$(LC_ALL=C awk -f "$dir/lib/json.awk" -f "$dir/guard-body-edit.awk" 2>/dev/null) || exit 0
 [ -n "$hit" ] || exit 0
 target=${hit%%$'\t'*}
 route=${hit#*$'\t'}

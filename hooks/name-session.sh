@@ -31,20 +31,10 @@ set -u
 payload=$(cat)
 
 # JSON 에서 점 경로(`a.b`) 값 하나를 꺼낸다 — 문자열 이스케이프가 섞이므로 손 파싱하지 않는다.
-if command -v jq >/dev/null 2>&1; then
-  parser=jq
-  jget() { printf '%s' "$1" | jq -r ".$2 // empty" 2>/dev/null; }
-elif command -v python3 >/dev/null 2>&1; then
-  parser=python3
-  jget() { printf '%s' "$1" | WTFLOW_KEY="$2" python3 -c 'import json,os,sys
-try:
-    v=json.load(sys.stdin)
-    for k in os.environ["WTFLOW_KEY"].split("."): v=v.get(k) if isinstance(v,dict) else None
-    print(v if isinstance(v,str) else "")
-except Exception: pass' 2>/dev/null; }
-else
-  exit 0                                   # 파서 없음 → fail-open
-fi
+# jq·python3 없이 POSIX awk 로 읽는다(맥·리눅스·윈도우 Git Bash 공통 — hooks/lib/json.awk)
+command -v awk >/dev/null 2>&1 || exit 0   # awk 없음 → fail-open
+lib=$(dirname "$0")/lib
+jget() { printf '%s' "$1" | LC_ALL=C awk -v path="$2" -f "$lib/json.awk" -f "$lib/json-get.awk" 2>/dev/null; }
 
 # 물리 경로로 맞춘다 — /tmp 와 /private/tmp 처럼 같은 곳을 다르게 적은 경로를 같게 본다
 phys() { (cd "$1" 2>/dev/null && pwd -P); }
@@ -113,10 +103,7 @@ fi
 
 [ "$current" = "$title" ] && exit 0        # 이미 맞음
 
-if [ "$parser" = jq ]; then
-  jq -cn --arg t "$title" '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",sessionTitle:$t}}'
-else
-  WTFLOW_TITLE="$title" python3 -c 'import json,os
-print(json.dumps({"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","sessionTitle":os.environ["WTFLOW_TITLE"]}},ensure_ascii=False))'
-fi
+# JSON 문자열로 옮긴다 — 이름은 한 줄이라 `\`·`"` 만 이스케이프하고 제어문자는 뗀다
+t=$(printf '%s' "$title" | tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
+printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","sessionTitle":"%s"}}\n' "$t"
 exit 0
