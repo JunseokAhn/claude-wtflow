@@ -26,16 +26,16 @@
 # 판정 못 하면 통과시킨다(fail-open). 훅이 못 읽는 payload 때문에 작업이 서는 것이,
 # 막지 못한 본문 수정 하나보다 나쁘다.
 #
-# 판정은 guard-body-edit.py 가 한다 — 명령을 셸 문법으로 나눠 명령 자리의 첫 단어만 본다.
+# 판정은 guard-body-edit.awk 가 한다 — 명령을 셸 문법으로 나눠 명령 자리의 첫 단어만 본다.
 # 문자열 전체를 정규식으로 훑으면 커밋 메시지·echo·heredoc 본문 안의 글자까지 막혔다(#20).
 # 센티넬은 붙은 그 명령 하나에만 걸린다 — `WTFLOW_BODY_REWRITE=1 gh issue edit … && gh pr edit <N> --body …` 의
-# 뒤쪽 MR 본문 수정은 예외가 아니다. python3 가 없으면 판정하지 않고 통과시킨다(fail-open).
+# 뒤쪽 MR 본문 수정은 예외가 아니다. POSIX awk 만 쓴다 — python3·jq 없이 맥·리눅스·윈도우(Git Bash)에서 돈다.
 set -u
 
 SENTINEL_REWRITE='WTFLOW_BODY_REWRITE=1'
 
-command -v python3 >/dev/null 2>&1 || exit 0
-hit=$(python3 "$(dirname "$0")/guard-body-edit.py" 2>/dev/null) || exit 0
+command -v awk >/dev/null 2>&1 || exit 0
+hit=$(awk -f "$(dirname "$0")/guard-body-edit.awk" 2>/dev/null) || exit 0
 [ -n "$hit" ] || exit 0
 target=${hit%%$'\t'*}
 route=${hit#*$'\t'}
