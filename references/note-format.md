@@ -53,7 +53,8 @@ created: 2026-08-18             # 상대날짜 금지 — 낡음을 판단하는
 
 ## 마일스톤 note 형식
 
-`~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`.
+`~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`. 마일스톤을 닫으면(`wtflow:milestone --close`) 같은 이름으로
+`_milestone/closed/` 에 옮겨지고, 그 뒤로는 아무 스킬도 읽지 않는다.
 **발행 문서가 아니라 마일스톤 내내 고쳐 쓰는 현행 계약**이라 분량 제한이 없다:
 
 ```markdown
