@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. 확인 질문(`--no-ask` 가 없으면 순회 시작 전과 끝난 뒤에 낸다)은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈)도 읽는다 — 직접 작성(`--manual`)은 `/wtflow:step` 이 읽는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 끝맺음의 다음 단계 안내는 `${CLAUDE_PLUGIN_ROOT}/references/next-steps.md`(안내 블록)를 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)를 읽는다. 확인 질문(`--no-ask` 가 없으면 순회 시작 전과 끝난 뒤에 낸다)은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈)도 읽는다 — 직접 작성(`--manual`)은 `/wtflow:step` 이 읽는다. 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 끝맺음의 다음 단계 안내는 `${CLAUDE_PLUGIN_ROOT}/references/next-steps.md`(안내 블록)를, 다른 이슈로 넘길 변경이 남으면 `${CLAUDE_PLUGIN_ROOT}/references/handoff-changes.md`(기준·질문 꼴)를 읽는다.**
 
 `/wtflow:plan` 이 만든 plan 의 작업 항목(Step)들을 **사람이 Step마다 끼어들지 않아도** 끝까지 돌린다.
 각 Step = `/wtflow:step <N>` 한 번(구현 → 가벼운 검증 → 로컬 커밋). **작업 항목 하나를 진행하는 규칙은 직접 짜지 않고 `/wtflow:step` 에 위임**한다(구현·분기·테스트·누적 contract 단일화) — 이 스킬은 순회 순서와 멈춤 정책만 갖는다.
@@ -130,8 +130,9 @@ Step 도 멈추지 않고, 순회 끝 보고에 「직접 작성 후보였던 St
 안쪽 스킬(step·summary)이 끝났다고 순회가 끝난 것이 아니다.
 
 1. **판단 자료** — 닫은 항목의 커밋 제목·`요약` 란·인용과 「묻지 않고 정한 결정」 목록을 턴 끝 응답으로 낸다(알림 재개)
-2. **질문** — 미룬 의도 재확인·코드 퀴즈를 한 자리에서 낸다. 미룬 줄이 전부 「소재 없음 · 동작 그대로」 면 건너뛴다
-3. **답 반영** — 고침 커밋은 그 Step 에(`/wtflow:step <N>`). **답이 작업 항목·완료 조건을 바꾸면 여기서 재계획하고
+2. **질문** — 미룬 의도 재확인·코드 퀴즈와 **다른 이슈로 넘길 변경**(`handoff-changes.md`)을 한 자리에서 낸다. 셋 다 없으면 건너뛴다
+   - `--no-ask` 면 넘길 변경을 묻지 않고 5 의 보고에 남긴다
+3. **답 반영** — 고침 커밋은 그 Step 에(`/wtflow:step <N>`), 넘길 변경은 고른 대로 그 이슈 재작성·새 이슈로(`handoff-changes.md` 의 `## 고르면`). **답이 작업 항목·완료 조건을 바꾸면 여기서 재계획하고
    남은 항목부터 순회로 돌아간다** — 4 로 가지 않는다(`learning-postcommit.md` 의 `## 순회가 끝난 뒤 모아 묻는다`)
 4. **정리 문서** — `/wtflow:summary`(범위 = accumulator base..HEAD). 못 돌면 막지 말고 인라인 요약으로 대신한다
 5. **보고** — push 안 됨(기본) · 커밋한 Step 목록과 체크한 항목 · 미달 완료 조건 한 줄씩 · 동기화 못 한 항목 수동 체크 안내

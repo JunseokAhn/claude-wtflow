@@ -127,7 +127,10 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - **마일스톤은 로컬 마일스톤에만 배정한다** — `wtflow-local-issue milestone L<N> L<M>`(`## 마일스톤`). 호스트 마일스톤에는 못 넣는다
 - **로컬은 `--local` 로 켠다** — `/wtflow:issue --local` 이면 호스트가 있어도 묻지 않고 로컬이다.
   묻는 것은 remote 가 아예 없을 때 하나뿐이다. 번호를 받은 뒤의 스킬은 번호만 보고 판별한다
-- **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 계약 7)
+- **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 의 `## 로컬 MR`)
+  - 로컬 MR 은 메인 체크아웃 `.claude/mrs/L<N>.md` 하나다 — 번호는 로컬 이슈 그대로, 읽고 쓰는 길은 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr`
+  - 본문 쓰기는 로컬 이슈와 같은 계약이다 — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`, 그 경로는 `wtflow:mr --rewrite` 하나다
+  - `/wtflow:merge --local` 이 합친 뒤 `.claude/mrs/closed/` 로 옮긴다. 커밋 제외는 `.git/info/exclude` 의 `.claude/mrs/`
 
 ## 이슈 날짜 칸 — 있는 호스트에만 쓴다
 
@@ -192,6 +195,22 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - **미확인 칸이 있는 호스트에 게시하면** 게시 뒤 마일스톤 URL 을 주고 표로 보이는지 확인을 청한다.
   확인되면 이 표의 칸을 고친다
 - GitLab 행의 `-F description=@<파일>` 꼴은 아직 실행해 확인하지 않았다 — 처음 게시할 때 응답의 `description` 을 대조한다
+
+### 마일스톤 닫기 — 열린 이슈 조회 · 닫기
+
+`wtflow:milestone --close` 가 쓴다. **열린 이슈 조회가 먼저다** — 하나라도 남으면 닫지 않는다.
+
+| 호스트 | 열린 이슈 조회 | 마일스톤 닫기 |
+|---|---|---|
+| GitLab 그룹 | `glab api "groups/<group_id>/milestones/<id>/issues?state=opened&per_page=100"` | `glab api --method PUT "groups/<group>/milestones/<id>" -f state_event=close` |
+| GitLab 프로젝트 | `glab api "projects/<group>%2F<repo>/milestones/<id>/issues?state=opened&per_page=100"` | `glab api --method PUT "projects/<group>%2F<repo>/milestones/<id>" -f state_event=close` |
+| GitHub | `gh issue list -R <owner>/<repo> --milestone "<제목>" --state open --json number,title` | `gh api --method PATCH repos/<owner>/<repo>/milestones/<number> -f state=closed` |
+| Gitea | `tea issues ls --milestones "<제목>" --state open` — 미확인 | `PATCH /api/v1/repos/<owner>/<repo>/milestones/<id>` (`state=closed`) — 미확인 |
+| 로컬 | `wtflow-local-issue list` 의 열린 이슈마다 `view L<N> --milestone` 이 이 `L<M>` 인 것 | 호출 없음 — note 를 `closed/` 로 옮기는 것이 닫기다 |
+
+- **조직 레벨이 없는 호스트는 `repos:` 의 저장소마다 조회하고 닫는다** — 한 저장소라도 열린 이슈가 남으면 어느 저장소도 닫지 않는다
+- GitLab 의 식별자는 글로벌 `id` 다 — 경로 식별자 `iid` 가 아니다(위 `### 마일스톤 설명 갱신` 과 같다)
+- GitLab·Gitea 행은 아직 실행해 확인하지 않았다 — 처음 닫을 때 응답의 상태 칸(`state`)이 `closed` 인지 대조한다
 
 ## 호스트마다 다른 건 명령 이름만이 아니다
 

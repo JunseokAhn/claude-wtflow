@@ -201,6 +201,8 @@ function judge_argv(argv, s, na,    word, noun, verb, flags) {
   word = basename(argv[s])
   if (word == "wtflow-local-issue" && argv[s + 1] == "edit" && body_flag(argv, s + 2, na, " -F "))
     return "로컬 이슈\t" ROUTE_LOCAL
+  if (word == "wtflow-local-mr" && argv[s + 1] == "edit" && body_flag(argv, s + 2, na, " -F "))
+    return "로컬 MR\t" ROUTE_MR
   # 본문 플래그 — gh 는 `--body`(-b)·`--body-file`(-F), glab·tea 는 `--description`(-d)
   if (word == "gh") flags = " -b -F --body --body-file "
   else if (word == "glab" || word == "tea") flags = " -d --description "

@@ -21,6 +21,7 @@
 # 본문 전체 수정에 붙여도 구별되지 않아 없앴다(#20) — 붙여도 이제 예외가 아니다.
 #
 # 로컬 이슈(#L<N>)도 같다 — 본문은 `wtflow-local-issue edit <L<N>> -F <파일>` 로만 바뀐다.
+# 로컬 MR(.claude/mrs/L<N>.md)도 같다 — `wtflow-local-mr edit <L<N>> -F <파일>`.
 # 파일을 Edit 도구로 직접 고치는 길은 이 훅이 못 본다(matcher 가 Bash) — 그래서 host-adapter 가 그 길을 금지한다.
 #
 # 판정 못 하면 통과시킨다(fail-open). 훅이 못 읽는 payload 때문에 작업이 서는 것이,
