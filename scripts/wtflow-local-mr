@@ -4,6 +4,7 @@
 # 사용법:
 #   wtflow-local-mr new  <L<N>> -t <제목> -F <본문 파일|-> -s <소스 브랜치> -b <타깃 브랜치>   → 만든 파일 경로 한 줄
 #   wtflow-local-mr view <L<N>> [--body|--title|--state|--path]                              → 기본은 파일 전체
+#   wtflow-local-mr edit <L<N>> -F <본문 파일|-> [-t <새 제목>]                               ← 본문 차단 훅 대상
 #
 # 번호는 로컬 이슈 번호를 그대로 쓴다 — 로컬 MR 은 그 이슈 작업 하나에 하나다. 그 로컬 이슈가 없으면 실패한다.
 #
@@ -23,13 +24,16 @@
 #   ---
 #   <본문>
 #
+# edit 는 본문 전체를 바꾼다 — 그래서 guard-body-edit.sh 가 센티넬 없는 호출을 막는다
+# (/wtflow:mr --rewrite 의 WTFLOW_BODY_REWRITE=1). 머리의 source·target·created 는 그대로 둔다.
+#
 # 종료 코드 : 0 성공 · 1 실패(이유는 stderr) · 2 사용법 오류
 #             3 이미 있음(new) — 덮어쓰지 않고 그 파일 경로를 stdout 에 찍는다
 
 set -uo pipefail
 
 die()   { printf 'wtflow-local-mr: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '3,6p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,7p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
   || die "git 저장소 안에서 실행하세요."
@@ -129,6 +133,29 @@ case $cmd in
       --path)  printf '%s\n' "$f" ;;
       *) usage ;;
     esac
+    ;;
+
+  edit)
+    [ $# -ge 1 ] || usage
+    f=$(file_of "$1") || exit 1; shift
+    bodyf=""; title=""
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -F) bodyf=${2:-}; shift 2 ;;
+        -t) title=${2:-}; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$bodyf" ] || [ -n "$title" ] || usage
+    end=$(front_end_line "$f")
+    [ -n "$end" ] || die "머리(---)가 없는 파일입니다: $f"
+    head_part=$(sed -n "1,${end}p" "$f")
+    if [ -n "$title" ]; then
+      head_part=$(printf '%s\n' "$head_part" | awk -v t="$title" 'sub(/^title: .*/, "title: " t) || 1')
+    fi
+    if [ -n "$bodyf" ]; then body=$(read_body_arg "$bodyf") || exit 1; else body=$(body_of "$f"); body=${body#$'\n'}; fi
+    tmp="$f.tmp.$$"
+    { printf '%s\n\n' "$head_part"; printf '%s\n' "$body"; } > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; die "$f 를 쓰지 못했습니다."; }
     ;;
 
   -h|--help) usage ;;

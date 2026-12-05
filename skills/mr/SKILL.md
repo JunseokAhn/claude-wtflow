@@ -1,7 +1,7 @@
 ---
 name: mr
 description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다 + 이미 열린 MR 의 본문을 재작성한다. 로컬 이슈(#L<N>) 작업이면 호스트 대신 로컬 MR 파일(.claude/mrs/L<N>.md)을 쓴다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 정리 문서 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
-allowed-tools: Bash(glab *), Bash(gh *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-local-mr *), Bash(*/scripts/wtflow-memo *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
+allowed-tools: Bash(glab *), Bash(gh *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-mr *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-local-mr *), Bash(*/scripts/wtflow-memo *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
 disable-model-invocation: true
 ---
 
@@ -230,7 +230,7 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 본문 형식은 호스트 MR 과 같다. 합치는 것은 `/wtflow:merge --local` 이고, 그 스킬이 합친 뒤 이 파일을 `.claude/mrs/closed/` 로 옮긴다.
 
 ```
-${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr <new|view> L<N> …
+${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr <new|view|edit> L<N> …
 ```
 
 - **파일을 Write·Edit 도구로 쓰지 않는다** — 워크트리에 격리된 세션은 메인 체크아웃 경로 쓰기를 거부한다. 스크립트가 쓰고,
@@ -283,6 +283,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr new L<N> -t "<제목>" -F <본문�
 - 대상 MR: `--iid` 가 있으면 그것, 없으면 계약 4 의 `glab mr list -s '<소스 브랜치>'` 결과
 - **0개면 중단** — 없는 MR 을 재작성할 수 없고, 만들지도 않는다(만들 거면 `--rewrite` 없이 부른다)
 - **2개 이상이면 되묻는다** — 엉뚱한 MR 을 덮어쓰지 않는다
+- **로컬 이슈 작업(`--remote` 없음)이면 대상은 로컬 MR 파일이다** — 아래 `### 로컬 MR 재작성`
 
 ### 계약을 어디까지 다시 타나
 
@@ -332,3 +333,16 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr new L<N> -t "<제목>" -F <본문�
 - 상한 40줄은 `pr-convention.md` 의 `## 셀 수 있는 상한` 이 정한다
 - **바뀌는 줄이 preview 에 안 들어가면 알림 재개로 묻는다**(`learning-predict-quiz.md` 의
   §1 예측 퀴즈 `### 어디에 두나`) — 턴 끝 응답에 둘 것은 바뀌는 줄 원문과 수치. 셸 출력에만 두면 접혀서 안 보인다
+
+### 로컬 MR 재작성
+
+`## 로컬 MR` 이 쓴 `.claude/mrs/L<N>.md` 의 본문을 다시 받는다. 위 표의 계약을 그대로 타고, 다른 것은 셋이다.
+
+| 위 절차에서 | 로컬 MR 에서 |
+|---|---|
+| 대상 MR | `wtflow-local-mr view L<N> --state` — 없으면 중단(만들 거면 `--rewrite` 없이), **`closed` 면 중단** — 이미 합친 작업의 기록이다 |
+| 정리 문서 범위 | 머리 `source` 의 브랜치 — `wtflow-local-mr view L<N>` 로 읽는다. 쓸 때 고른 소스를 다시 고르지 않는다 |
+| 쓰기 (계약 6) | `WTFLOW_BODY_REWRITE=1 ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr edit L<N> -F <본문파일> [-t "<제목>"]` |
+
+- **환경변수를 빼면 훅(`guard-body-edit.sh`)이 막는다** — 호스트 MR 과 같은 계약이다. 확인 질문·상한 검사는 위 `### 확인 질문` 그대로
+- 파일을 Edit 도구로 고치지 않는다 — 훅이 못 보는 길이고, 격리 세션은 메인 체크아웃 경로를 어차피 못 쓴다
