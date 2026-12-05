@@ -16,6 +16,8 @@
 
 `gh issue edit --body` · `glab issue update -d` · `glab mr update -d` 를 직접 부르지 않는다.
 **API 로 내려가도 마찬가지다** — `gh api`·`glab api` 로 이슈·MR 엔드포인트에 `body`·`description` 필드를 쓰는 호출도 훅이 막는다.
+요청 본문을 파일로 넘기는 `--input` 은 필드를 볼 수 없어 이슈·MR 엔드포인트면 본문 쓰기로 본다. `tea issues edit -d` 도 막는다.
+훅은 명령을 셸 문법으로 나눠 명령 자리만 본다 — `bash -c '…'`·`eval`·`$(…)` 안은 다시 보고, 커밋 메시지·`echo`·heredoc 본문 안의 글자는 안 본다.
 CLI 만 막았을 때 그 길로 새어 나가 미리보기·확인·세션 알림이 통째로 빠졌다. 마일스톤 설명과 댓글은 본문 쓰기가 아니라 통과한다.
 Gitea 의 `curl` 은 훅이 보지 못한다 — 훅이 막지 않는다는 것이 계약을 안 타도 된다는 뜻이 아니다.
 

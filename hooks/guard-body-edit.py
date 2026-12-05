@@ -92,9 +92,15 @@ def commands(toks):
 
 
 def body_flag(args, flags):
+    """본문 플래그가 있나 — `--body x`·`--body=x`, 짧은 플래그는 붙여 쓴 `-Fb.md` 까지."""
     for a in args:
-        if a in flags or any(a.startswith(f + "=") for f in flags if f.startswith("--")):
+        if a in flags:
             return True
+        for f in flags:
+            if f.startswith("--") and a.startswith(f + "="):
+                return True
+            if not f.startswith("--") and a.startswith(f) and len(a) > 2 and not a.startswith("--"):
+                return True
     return False
 
 
@@ -104,15 +110,21 @@ def judge_argv(argv):
         return None
     word = os.path.basename(argv[0])
     rest = argv[1:]
-    host_flags = {"-d", "-b", "--description", "--body", "--body-file"}
+    # 본문 플래그 — gh 는 `--body`(-b)·`--body-file`(-F), glab 은 `--description`(-d), tea 는 `--description`(-d)
+    host_flags = {
+        "gh": {"-b", "-F", "--body", "--body-file"},
+        "glab": {"-d", "--description"},
+        "tea": {"-d", "--description"},
+    }
 
-    if word == "wtflow-local-issue" and rest[:1] == ["edit"] and "-F" in rest:
+    if word == "wtflow-local-issue" and rest[:1] == ["edit"] and body_flag(rest[1:], {"-F"}):
         return ("로컬 이슈", ROUTE_LOCAL)
-    if word in ("gh", "glab") and len(rest) >= 2:
-        sub = (rest[0], rest[1])
-        if sub in {("issue", "edit"), ("issue", "update")} and body_flag(rest[2:], host_flags):
+    if word in host_flags and len(rest) >= 2:
+        noun, verb = rest[0], rest[1]
+        flags = host_flags[word]
+        if noun in {"issue", "issues", "i"} and verb in {"edit", "update", "e"} and body_flag(rest[2:], flags):
             return ("이슈", ROUTE_ISSUE)
-        if sub in {("pr", "edit"), ("mr", "update")} and body_flag(rest[2:], host_flags):
+        if noun in {"pr", "pulls", "pull", "mr"} and verb in {"edit", "update", "e"} and body_flag(rest[2:], flags):
             return ("MR", ROUTE_MR)
     if word in ("gh", "glab") and rest[:1] == ["api"]:
         return judge_api(rest[1:])
@@ -120,12 +132,20 @@ def judge_argv(argv):
 
 
 def judge_api(args):
-    """raw API 로 본문 필드를 쓰는 호출. 마일스톤 설명·댓글은 본문 쓰기가 아니다."""
+    """raw API 로 본문 필드를 쓰는 호출. 마일스톤 설명·댓글은 본문 쓰기가 아니다.
+    `--input <파일>` 은 요청 본문을 통째로 파일에서 읽어 필드를 볼 수 없다 — 이슈·MR 엔드포인트면 본문 쓰기로 본다."""
+    field = re.compile(r"(body|description)=")
     writes_body = False
     for i, a in enumerate(args):
-        if a in ("-f", "-F", "--field", "--raw-field") and i + 1 < len(args):
-            if re.match(r"(body|description)=", args[i + 1]):
-                writes_body = True
+        nxt = args[i + 1] if i + 1 < len(args) else ""
+        if a in ("-f", "-F", "--field", "--raw-field") and field.match(nxt):
+            writes_body = True                                   # -f body=x
+        elif re.match(r"^--(raw-)?field=(body|description)=", a):
+            writes_body = True                                   # --field=body=x
+        elif re.match(r"^-[fF](body|description)=", a):
+            writes_body = True                                   # -fbody=x
+        elif a == "--input" or a.startswith("--input="):
+            writes_body = True
     if not writes_body:
         return None
     paths = [a for a in args if "/" in a and not a.startswith("-")]
