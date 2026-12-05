@@ -136,8 +136,6 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 | 합치기 | 호스트에서 MR 머지 | `/wtflow:merge --into develop --clean` — 합친 뒤 로컬 MR 을 `closed/` 로 옮깁니다 |
 | 보이는 범위 | 팀 전체 | 그 PC 에만 — 공유하려면 `/wtflow:issue --to-host L3` |
 
-예전 이슈 없는 작업(`feat/+dark-mode`)은 이슈를 만든 뒤 `scripts/wtflow-rename-work` 로 이름을 바꿔 옮깁니다.
-
 
 ## 확인 질문
 작업 이전 사용자의 의도와 선호 접근방식을 확인하고, 작업 이후 달라진 내용과 코드를 유저가 이해하고 넘어가게 합니다.

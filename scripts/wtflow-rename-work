@@ -2,11 +2,10 @@
 # wtflow-rename-work — 작업 하나의 이름을 통째로 바꾼다: accumulator · mirror(-NNN) · 스쿼시(-squash) · 워크트리 경로
 #
 # 사용법: wtflow-rename-work <옛 accumulator> <새 accumulator>
-#   예)  wtflow-rename-work 'feat/+dark-mode'     'feat/#L3-dark-mode'   # 예전 +slug 작업을 로컬 이슈로
-#        wtflow-rename-work 'feat/#L3-dark-mode'  'feat/#95-dark-mode'   # 로컬 이슈를 호스트 이슈로 — feat/#L3-001 → feat/#95-001
+#   예)  wtflow-rename-work 'feat/#L3-dark-mode'  'feat/#95-dark-mode'   # 로컬 이슈를 호스트 이슈로 — feat/#L3-001 → feat/#95-001
 #
-# 이슈 번호가 바뀌는 자리는 둘이다 — 예전 이슈 없는 작업(+slug)을 이슈로 옮길 때, 로컬 이슈를 호스트 이슈로
-# 옮길 때. 둘 다 작업물·커밋은 그대로 두고 이름만 바꾼다. 하나씩 손으로 바꾸면 mirror 하나만 빠져도
+# 이슈 번호가 바뀌는 자리는 로컬 이슈를 호스트 이슈로 옮길 때다(`/wtflow:issue --to-host`)
+# — 작업물·커밋은 그대로 두고 이름만 바꾼다. 하나씩 손으로 바꾸면 mirror 하나만 빠져도
 # Step 귀속이 끊기고, 경로가 옛 번호로 남는다.
 #
 # - 브랜치 메모(branch.<이름>.wtflowTitle)는 git branch -m 이 따라 옮긴다 — 세션 이름은 다음 입력부터 바뀐다
@@ -69,8 +68,7 @@ wt_old=$(git worktree list --porcelain | awk -v b="refs/heads/$old" '
 rest=${new#*/}; rest=${rest#\#}
 num_old=${old_short#*/}; num_old=${num_old#\#}
 num_new=${new_short#*/}; num_new=${num_new#\#}
-# 예전 이슈 없는 작업(+slug)·slug 없는 작업 브랜치에서 오면 경로도 번호만이다
-if [ "$old_short" = "$old" ] || { [ -n "$wt_old" ] && [ "$(basename "$wt_old")" = "$num_old" ]; }; then rest=$num_new; fi
+if [ -n "$wt_old" ] && [ "$(basename "$wt_old")" = "$num_old" ]; then rest=$num_new; fi
 wt_new="$main_root/.claude/worktrees/$rest"
 if [ -n "$wt_old" ] && [ "$wt_old" != "$wt_new" ] && [ -e "$wt_new" ]; then
   die "옮길 경로가 이미 있습니다: $wt_new"

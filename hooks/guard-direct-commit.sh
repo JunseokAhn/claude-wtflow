@@ -73,10 +73,9 @@ common_dir=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 
 [ "$git_dir" = "$common_dir" ] && exit 0
 
 # accumulator 인가 — `<prefix>/#<N>-<slug>`·slug 없는 `<prefix>/#<N>`(N 은 42 · L3), `-<NNN>`·`-squash` 로 끝나지 않는 것.
-# 예전 이슈 없는 작업 `<prefix>/+<slug>` 도 이전할 때까지는 mirror 를 맞춰 준다
 branch=$(git -C "$target" symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
 case "$branch" in
-  */\#*|*/+*) ;;
+  */\#*) ;;
   *) exit 0 ;;
 esac
 printf '%s' "$branch" | grep -Eq -- '-([0-9]{3}|squash)$' && exit 0

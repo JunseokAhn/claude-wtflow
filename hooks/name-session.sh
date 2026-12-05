@@ -9,12 +9,11 @@
 # 이름 꼴
 #   이슈 작업   <prefix>/#<N>         →  #<N>-<짧은 이름>    (로컬 이슈 #L<N> 도 같은 꼴)
 #               예전 꼴 <prefix>/#<N>-<slug> 도 같다
-#   예전 이슈 없는 작업 <prefix>/+<slug> →  +<짧은 이름>   (이전할 때까지만 — 새로 생기지 않는다)
 #   <짧은 이름> 은 /wtflow:plan 이 브랜치 메모 `branch.<accumulator>.wtflowTitle` 에 적어 둔 한글 이름.
 #   없으면(이 기능 전에 만든 브랜치 등) slug 를, slug 도 없으면 prefix 를 쓴다(#83-feat).
 #   전용 칸을 쓰는 이유 — 표준 칸 `description` 은 format-patch·request-pull 도 읽어 이미 쓰는 사람과 겹친다.
 #
-# 덮어쓰는 이름은 둘뿐이다 — 비어 있거나, 위 꼴(`#<숫자>-` · `+`)로 시작하는 것.
+# 덮어쓰는 이름은 둘뿐이다 — 비어 있거나, 위 꼴(`#<숫자>-`)로 시작하는 것.
 # 사용자가 /rename · claude -n 으로 정한 이름은 건드리지 않는다. 이 훅은 입력마다 돌므로,
 # 덮어쓰면 사용자가 바꾼 이름이 다음 입력에서 되돌아간다.
 #
@@ -65,10 +64,6 @@ case "$rest" in
     [ "$rest" = "#$num" ] || slug=${rest#\#"$num"-}
     head="#${num}-"
     ;;
-  +?*)
-    slug=${rest#+}
-    head='+'
-    ;;
   *) exit 0 ;;                             # 작업 브랜치 아님
 esac
 
@@ -103,7 +98,7 @@ fi
 
 # 사용자가 정한 이름은 그대로 둔다 — 비었거나 이 훅이 붙인 꼴일 때만 바꾼다
 if [ -n "$current" ]; then
-  [[ $current =~ ^#L?[0-9]+- || $current == +* ]] || exit 0
+  [[ $current =~ ^#L?[0-9]+- ]] || exit 0
 fi
 
 [ "$current" = "$title" ] && exit 0        # 이미 맞음

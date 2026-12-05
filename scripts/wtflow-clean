@@ -57,9 +57,7 @@
 #   이슈번호         → 브랜치/위치와 무관하게 그 이슈의 브랜치들을 역추적 (예: wtflow-clean 42)
 #                      로컬 이슈는 L<N> (예: wtflow-clean L3) — #42 · #L3 처럼 # 을 붙여도 된다
 #   작업브랜치명      → 그 브랜치(및 같은 이슈번호 브랜치)를 대상으로
-#   작업 이름(slug)   → 예전 이슈 없는 작업 <prefix>/+<slug> 를 접두사 없이 지목 (예: wtflow-clean dark-mode)
-#                      새 작업은 모두 이슈가 있다 — 이전 전에 남은 예전 작업을 지우는 길로만 남겨 둔다
-#                      하나로 좁혀지지 않거나 없는 이름이면 중단한다 — 조용히 통과시키지 않는다
+#   그 밖의 이름      → 없는 브랜치면 중단한다 — 이슈 작업 브랜치의 slug 면 번호로 지정하라고 알린다
 #   생략             → 현재 체크아웃된 브랜치를 대상으로
 #   여러 개          → 위 형태를 섞어 한 번에 줄 수 있다 (예: wtflow-clean 17 19 dark-mode)
 #                      대상마다 따로 처리하고, 하나가 실패해도 나머지는 계속한다.
@@ -202,7 +200,7 @@ while [ $# -gt 0 ]; do targets+=("$1"); shift; done   # `--` 뒤는 전부 대�
 # 현재 있는 작업 = accumulator. 미러(-NNN)·스쿼시 브랜치(-squash)는 accumulator 를 지울 때 딸려 간다.
 list_works() {
   git for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E '^[^/]+/[#+]' | grep -vE -- '-([0-9][0-9][0-9]|squash)$' || true
+    | grep -E '^[^/]+/#' | grep -vE -- '-([0-9][0-9][0-9]|squash)$' || true
 }
 
 # 대상 목록을 만든 뒤, 대상마다 자기 자신을 부르기 전에 메인 체크아웃으로 옮긴다.
@@ -244,12 +242,11 @@ if [ "$except" = 1 ]; then
   for e in "${targets[@]}"; do
     en=$(num_arg "$e")
     case "${en:+num}" in
-      '')       # 브랜치명(미러·스쿼시 브랜치를 줘도 그 accumulator 로 본다) 또는 작업 이름(slug)
+      '')       # 브랜치명(미러·스쿼시 브랜치를 줘도 그 accumulator 로 본다)
                 ex_base=$(printf '%s' "$e" | sed -E 's/-([0-9][0-9][0-9]|squash)$//')
                 ex_m=$(printf '%s\n' "$ex_all" | awk -v e="$e" -v b="$ex_base" '
                   $0 == "" { next }
-                  $0 == e || $0 == b { print; next }
-                  { s = $0; if (sub(/^[^\/]+\/\+/, "", s) && s == e) print }') ;;
+                  $0 == e || $0 == b { print }') ;;
       *)        ex_m=$(printf '%s\n' "$ex_all" | grep -E "/#${en}(-|\$)" || true) ;;
     esac
     [ -n "$ex_m" ] || die "--except: '$e' 에 해당하는 작업을 찾지 못했습니다 — 아무것도 지우지 않고 중단합니다.
@@ -478,31 +475,11 @@ resolve_by_number() {
   printf '%s\n' "$wt_br"
 }
 
-# 예전 이슈 없는 작업(<prefix>/+<slug>) → 작업 이름만으로 브랜치 역추적. 새로 생기지 않는다 — 남은 것을 지우는 길.
-# 정확히 하나로 좁혀지지 않으면 die 한다 — 없는 이름을 삭제 대상으로 적은 계획을 내면
-# 실제로는 아무것도 안 지워졌는데 정리된 것으로 오해하게 된다.
-resolve_by_slug() {
-  local slug="$1" esc cands n with_wt m alt
+# 이슈번호도 있는 브랜치명도 아닌 인자 — 지울 것을 짐작하지 않고 중단한다.
+# 없는 이름을 삭제 대상으로 적은 계획을 내면 실제로는 아무것도 안 지워졌는데 정리된 것으로 오해하게 된다.
+not_a_branch() {
+  local slug="$1" esc alt
   esc=$(printf '%s' "$slug" | sed -e 's#[][\.^$*+?(){}|]#\\&#g')
-  # 후보: accumulator <prefix>/+<slug> 만. 미러(-NNN)는 이름이 안 맞아 자연히 빠진다.
-  cands=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E "^[^/]+/\+${esc}$" || true)
-  n=$(printf '%s\n' "$cands" | grep -c . || true)
-  if [ "$n" -eq 1 ]; then
-    printf '%s\n' "$cands"; return 0
-  elif [ "$n" -gt 1 ]; then
-    # prefix 만 다른 동명 작업이 여럿 — 워크트리가 붙은 쪽으로 좁혀본다
-    with_wt=$(printf '%s\n' "$cands" | while IFS= read -r b; do
-      [ -n "$b" ] || continue
-      wt_lines | awk -F'\t' -v b="$b" '$2==b && index($1,"/.claude/worktrees/")>0 {print b; exit}'
-    done)
-    m=$(printf '%s\n' "$with_wt" | grep -c . || true)
-    if [ "$m" -eq 1 ]; then printf '%s\n' "$with_wt"; return 0; fi
-    # 이슈번호와 달리 여기서는 전부 쓸어담을 근거가 없다(같은 이름의 다른 작업일 수 있다) → 중단
-    note "작업 이름 '$slug' 에 해당하는 브랜치가 여럿입니다:"
-    printf '%s\n' "$cands" | sed 's/^/    /' >&2
-    die "어느 것인지 브랜치명을 그대로 지정하세요."
-  fi
   # 이슈 작업 브랜치로만 존재하면, 그건 번호로 지목하는 쪽이 맞다고 알려준다
   alt=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
     | grep -E "^[^/]+/#L?[0-9]+-${esc}$" || true)
@@ -511,7 +488,7 @@ resolve_by_slug() {
     printf '%s\n' "$alt" | sed 's/^/    /' >&2
     die "이슈번호로 지정하세요 (예: wtflow-clean 42)."
   fi
-  die "작업 이름 '$slug' 에 해당하는 브랜치를 찾지 못했습니다 (브랜치명을 그대로 주거나, 이슈 작업이면 번호를 주세요)."
+  die "'$slug' 에 해당하는 브랜치를 찾지 못했습니다 (브랜치명을 그대로 주거나, 이슈 작업이면 번호를 주세요)."
 }
 
 # 대상 작업 브랜치 결정
@@ -519,11 +496,11 @@ marker_only=0    # 워크트리는 없고 브랜치만 남은 상태
 if [ -n "$target_arg" ]; then
   target_num=$(num_arg "$target_arg")
   case "${target_num:+num}" in
-    '')       # 이슈번호 아님 → 있는 브랜치명이면 그대로, 아니면 작업 이름(slug)으로 역추적
+    '')       # 이슈번호 아님 → 있는 브랜치명이면 그대로, 아니면 중단(이슈 작업의 slug 면 번호를 안내)
               if git -C "$main_top" show-ref --verify --quiet "refs/heads/$target_arg"; then
                 target_branch="$target_arg"
               else
-                target_branch=$(resolve_by_slug "$target_arg") || exit 1
+                not_a_branch "$target_arg"
               fi ;;
     *)        # 이슈번호(42 · L3). return 2 = 마커만 남음(이미 정리됨)
               target_branch=$(resolve_by_number "$target_num"); rb=$?
@@ -735,7 +712,7 @@ fi
 if [ -n "$issue_num" ]; then
   note "대상 이슈: #${issue_num}  (작업 브랜치: ${target_branch:-없음 · 마커만})"
 else
-  # 예전 이슈 없는 작업(<prefix>/+<slug>) 등 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
+  # 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
   note "대상 작업: ${target_branch:-?}  (이슈 번호 없음 · 이 브랜치와 미러만)"
 fi
 if [ "$mode" != mirror ]; then

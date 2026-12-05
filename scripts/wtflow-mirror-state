@@ -50,7 +50,7 @@ if [ -z "$acc" ]; then
   acc=$(g symbolic-ref --quiet --short HEAD 2>/dev/null) || { echo "브랜치가 아닙니다(detached HEAD)" >&2; exit 3; }
 fi
 case "$acc" in
-  */\#*|*/+*) ;;
+  */\#*) ;;
   *) echo "accumulator 가 아닙니다: $acc" >&2; exit 3 ;;
 esac
 printf '%s' "$acc" | grep -Eq -- '-([0-9]{3}|squash)$' && { echo "accumulator 가 아닙니다(mirror·스쿼시): $acc" >&2; exit 3; }
@@ -77,8 +77,7 @@ if [ -n "$pred" ] && g rev-parse --verify --quiet "$pred^{commit}" >/dev/null; t
   fi
 fi
 
-# mirror 는 두 꼴을 다 읽는다 — 번호에 바로 붙은 `<prefix>/#<N>-NNN` 과 예전 꼴 `<accumulator>-NNN`(#83).
-# `+slug` 작업은 번호가 없어 accumulator 이름 그대로다
+# mirror 는 두 꼴을 다 읽는다 — 번호에 바로 붙은 `<prefix>/#<N>-NNN` 과 예전 꼴 `<accumulator>-NNN`(#83)
 short=$(printf '%s' "$acc" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p')
 [ -n "$short" ] || short=$acc
 mirror_refs=$(g for-each-ref --format='%(refname:short)' "refs/heads/${short}-[0-9][0-9][0-9]" 2>/dev/null)

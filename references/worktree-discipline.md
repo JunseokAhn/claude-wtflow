@@ -160,7 +160,6 @@ mirror·스쿼시는 머지되지 않는 북마크라 번호만 붙인다. 전�
   git branch --list '*/#*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
   ```
   - 번호를 알면 `git branch --list '*/#<N>' '*/#<N>-*'` 에서 같은 줄을 뺀다 — 이슈 하나에 accumulator 는 하나다
-  - **`*/+*` 브랜치를 만나면 멈추고 이전을 안내한다** — 예전 이슈 없는 작업이다(`### 예전 +slug 작업 옮기기`)
 - **스쿼시 브랜치는 mirror 와 같은 base 에 `-squash` 를 붙인다** — 이름만 보고 어느 이슈 것인지 읽히고,
   이슈번호 역추적(`/#<N>(-|$)`)에 그대로 걸린다
 - ⚠️ **accumulator 당 스쿼시 브랜치는 하나다.** 탐지가 `-squash` 로 **끝나는지**를 보므로
@@ -169,23 +168,6 @@ mirror·스쿼시는 머지되지 않는 북마크라 번호만 붙인다. 전�
   - 같은 이유로 slug 가 `squash` 로 끝나는 accumulator(`feat/#50-commit-squash`)는 탐지에서 빠진다 — slug 를 그렇게 짓지 않는다
 - 워크트리 **경로**는 `.claude/worktrees/<N>` — slug 를 넣지 않고 `#` 도 넣지 않는다(예전 꼴이면 `<N>-<slug>`).
   브랜치명과 달리 경로는 셸에서 `#` 가 주석 시작이라, 따옴표가 빠지는 순간 조용히 잘린다
-
-### 예전 +slug 작업 옮기기
-
-이슈 없는 작업(adhoc)은 없어졌다. 예전에 `/wtflow:plan "<작업 설명>"` 으로 만든 `<prefix>/+<slug>` 작업은
-**이슈를 하나 만들고 이름만 바꾼다** — 작업물·커밋은 그대로다.
-
-1. 이슈를 만든다 — `/wtflow:issue "<작업 설명>"`(호스트) 또는 `--local`(로컬 이슈). 작업 항목은 그 작업의 plan 표를,
-   이미 커밋된 Step(mirror 가 있는 번호)은 `- [x]` 로 적는다
-2. 워크트리 **밖**(메인 체크아웃)에서 이름을 바꾼다 — accumulator·mirror·스쿼시·워크트리 경로를 한 번에:
-   ```
-   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-rename-work '<prefix>/+<slug>' '<prefix>/#<N>-<slug>'
-   ```
-   워크트리 안에서 부르면 브랜치만 바꾸고 경로는 밖에서 옮길 명령을 찍는다(종료 3)
-3. `/wtflow:plan <N>` — 새 경로의 워크트리로 들어가 재플랜한다(진행 이력이 있어 `plan-replan.md` 로 간다)
-
-- **스킬이 `/+` accumulator 를 만나면 이 절차를 안내하고 멈춘다** — 체크박스·완료 조건이 없는 채로 진행하지 않는다
-- 세션 이름은 따로 손대지 않는다 — 짧은 이름 메모(`branch.<accumulator>.wtflowTitle`)가 이름을 따라가 다음 입력부터 `#<N>-<짧은 이름>` 이 된다
 
 ## 워크트리 진입은 wtflow:plan 경유
 

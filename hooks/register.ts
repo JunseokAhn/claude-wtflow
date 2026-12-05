@@ -235,7 +235,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
 const DEFAULTS = new Set(['develop', 'main', 'master'])
 
 /**
- * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>` · `/#L<N>`, 예전 `/+<slug>`)가 아닌 곳에서
+ * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>` · `/#L<N>`)가 아닌 곳에서
  *   ① 추적 파일에 커밋 안 한 변경이 있거나
  *   ② 기본 브랜치도 작업 브랜치도 아닌 브랜치가 기본 브랜치보다 앞선 커밋을 가졌으면 참.
  * git 저장소가 아니거나 HEAD 가 브랜치에 없으면(detached) 거짓 — 판정 못 하면 제안을 건드리지 않는다.
@@ -245,7 +245,7 @@ async function issueLessChange($: EngineInterface): Promise<boolean> {
   if (head === null) return false
 
   const accumulator = head.replace(/-(\d{3}|squash)$/, '')
-  if (WORK.test(accumulator) || /^[^/]+\/\+./.test(accumulator)) return false
+  if (WORK.test(accumulator)) return false
 
   const dirty = await git($, ['status', '--porcelain', '--untracked-files=no'])
   if (dirty !== null && dirty !== '') return true
