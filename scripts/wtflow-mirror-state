@@ -11,6 +11,7 @@
 #   accumulator  <이름>
 #   head         <짧은 해시>
 #   base         <짧은 해시>    기본 브랜치(origin/develop → develop → origin/main → main)와의 merge-base. 못 찾으면 -
+#                               branch.<accumulator>.wtflowBase(선행 브랜치)와의 merge-base 가 HEAD 에 더 가까우면 그것
 #   mirror       <NNN>  <브랜치>  <짧은 해시>  <관계>  <제목>
 #   top          <브랜치>       HEAD 의 조상(또는 HEAD 자신)인 mirror 중 HEAD 에 가장 가까운 것. 없으면 -
 #   unclassified <짧은 해시>  <제목>   base..HEAD 중 어느 mirror tip 에서도 닿지 않는 커밋
@@ -59,6 +60,19 @@ for b in origin/develop develop origin/main main; do
   base=$(g merge-base "$head" "$b" 2>/dev/null) && break
   base=''
 done
+
+# 선행 브랜치에서 분기한 작업(wtflow:plan 의 `### 선행 브랜치에서 분기`) — 선행이 안 들어간 동안
+# 기본 브랜치와의 merge-base 는 선행 커밋까지 범위에 넣는다. 선행 브랜치와의 merge-base 가 HEAD 에
+# 더 가까우면 그쪽을 쓴다. 선행이 들어간 뒤 기본 브랜치를 머지했으면 그쪽이 더 가까워 저절로 넘어간다
+pred=$(g config --get "branch.$acc.wtflowBase" 2>/dev/null) || pred=''
+if [ -n "$pred" ] && g rev-parse --verify --quiet "$pred^{commit}" >/dev/null; then
+  pbase=$(g merge-base "$head" "$pred" 2>/dev/null) || pbase=''
+  if [ -n "$pbase" ]; then
+    if [ -z "$base" ] || [ "$(g rev-list --count "$pbase..$head")" -lt "$(g rev-list --count "$base..$head")" ]; then
+      base=$pbase
+    fi
+  fi
+fi
 
 printf 'accumulator\t%s\n' "$acc"
 printf 'head\t%s\n' "$(g rev-parse --short "$head")"
