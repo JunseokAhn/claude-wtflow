@@ -31,6 +31,7 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
   /wtflow:clean      생성된 워크트리·브랜치·이슈 note 제거 (-e 8 9 : 8·9번만 남기고 전부, --merged : 병합된 작업 전부)
 
   /wtflow:mr         작업 브랜치를 origin 에 올리고 MR 생성 (--clean : MR 을 올린 뒤 브랜치 정리, -f : 미병합본이 있어도 전부)
+                     로컬 이슈 작업이면 로컬 MR 파일 작성 (--remote : 호스트 MR 로, --rewrite : 본문 다시 받기)
 ```
 
 ## 작업단위 분리
@@ -118,7 +119,8 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 | 자리 | GitHub·GitLab·Gitea | 메인 체크아웃 `.claude/issues/L<N>.md` (닫으면 `closed/`) — 커밋되지 않습니다 |
 | 브랜치 | `feat/#42-dark-mode` | `feat/#L3-dark-mode` |
 | 마일스톤 | 호스트 마일스톤 | `/wtflow:milestone --local` — 로컬 이슈만 묶고 착수 표는 마일스톤 note 안에 |
-| MR | 호스트 MR | 기본은 로컬 MR — 호스트에 올리려면 `/wtflow:mr --remote` |
+| MR | 호스트 MR | 로컬 MR `.claude/mrs/L<N>.md` — 본문은 호스트 MR 과 같고 커밋되지 않습니다. 호스트에 올리려면 `/wtflow:mr --remote` |
+| 합치기 | 호스트에서 MR 머지 | `/wtflow:merge --local` — 합친 뒤 로컬 MR 을 `closed/` 로 옮깁니다 |
 | 보이는 범위 | 팀 전체 | 그 PC 에만 — 공유하려면 `/wtflow:issue --to-host L3` |
 
 예전 이슈 없는 작업(`feat/+dark-mode`)은 이슈를 만든 뒤 `scripts/wtflow-rename-work` 로 이름을 바꿔 옮깁니다.

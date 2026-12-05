@@ -125,7 +125,10 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - **마일스톤은 로컬 마일스톤에만 배정한다** — `wtflow-local-issue milestone L<N> L<M>`(`## 마일스톤`). 호스트 마일스톤에는 못 넣는다
 - **로컬은 `--local` 로 켠다** — `/wtflow:issue --local` 이면 호스트가 있어도 묻지 않고 로컬이다.
   묻는 것은 remote 가 아예 없을 때 하나뿐이다. 번호를 받은 뒤의 스킬은 번호만 보고 판별한다
-- **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 계약 7)
+- **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 의 `## 로컬 MR`)
+  - 로컬 MR 은 메인 체크아웃 `.claude/mrs/L<N>.md` 하나다 — 번호는 로컬 이슈 그대로, 읽고 쓰는 길은 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr`
+  - 본문 쓰기는 로컬 이슈와 같은 계약이다 — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`, 그 경로는 `wtflow:mr --rewrite` 하나다
+  - `/wtflow:merge --local` 이 합친 뒤 `.claude/mrs/closed/` 로 옮긴다. 커밋 제외는 `.git/info/exclude` 의 `.claude/mrs/`
 
 ## 이슈 날짜 칸 — 있는 호스트에만 쓴다
 
