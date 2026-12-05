@@ -1,7 +1,7 @@
 ---
 name: mr
-description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다 + 이미 열린 MR 의 본문을 재작성한다. 로컬 이슈(#L<N>) 작업이면 호스트 대신 로컬 MR 파일(.claude/mrs/L<N>.md)을 쓴다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 정리 문서 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
-allowed-tools: Bash(glab *), Bash(gh *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-mr *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-local-mr *), Bash(*/scripts/wtflow-memo *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
+description: 작업 브랜치를 origin 에 올리고 MR 을 생성한다(연결된 이슈가 없으면 먼저 커밋으로 이슈 역작성을 제안) + 이미 열린 MR 의 본문을 재작성한다. 로컬 이슈(#L<N>) 작업이면 호스트 대신 로컬 MR 파일(.claude/mrs/L<N>.md)을 쓴다. "MR 올려줘", "머지 리퀘스트 올려줘", "리뷰 올려줘", "MR 본문 다시 써줘" 요청에. 제목은 커밋 컨벤션을 따르고 본문은 정리 문서 압축본을 쓴다. MR 본문을 바꾸는 유일한 경로 — glab mr update 직접 호출 금지. 사용자만 호출.
+allowed-tools: Bash(glab *), Bash(gh *), Bash(tea *), Bash(WTFLOW_ISSUELESS_MR=1 glab *), Bash(WTFLOW_ISSUELESS_MR=1 gh *), Bash(WTFLOW_ISSUELESS_MR=1 tea *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-mr *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-local-mr *), Bash(*/scripts/wtflow-memo *), Bash(*/scripts/wtflow-clean *), Read, AskUserQuestion, Skill, ExitWorktree
 disable-model-invocation: true
 ---
 
@@ -38,6 +38,36 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 | `--clean` | MR 을 올린 뒤 브랜치 정리 (계약 12) |
 | `--clean -f` · `--clean --force` | MR 을 올린 뒤 브랜치 정리(미병합본이 있어도 전부) |
 | `--rewrite` | 생성이 아니라 **이미 열린 MR 의 본문 재작성** (아래 `## 재작성 모드`) |
+
+## 이슈 없는 작업 — 계약보다 먼저
+
+**소스 브랜치에 연결된 이슈가 없으면 push 하기 전에 멈추고 커밋으로 이슈를 역작성할지 묻는다.**
+이슈도 plan 도 없이 쌓은 커밋이 MR 로 올라가면 완료 조건·의도 재확인을 거치지 않은 채 리뷰로 넘어간다.
+팀 정책상 이슈 없는 MR 도 허용하므로 막지는 않는다 — 거절하면 지금처럼 올린다.
+
+1. **이슈 연결을 판정한다** — 묻지 않는다. 위에서부터 처음 걸리는 것 하나
+
+   | 지금 브랜치 (`git symbolic-ref --short HEAD`) | 판정 | 처리 |
+   |---|---|---|
+   | `<이슈번호>` 인자가 있음 | 연결됨 | 아래 계약대로 |
+   | `-<NNN>`·`-squash` 를 뗀 이름에 `/#<N>-`·`/#L<N>-` | 연결됨 | 아래 계약대로 — 로컬 이슈면 계약 0 |
+   | `/+<slug>` | 예전 이슈 없는 작업 | 멈추고 `worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기` 를 안내 |
+   | `develop`·`main`·`master` | 릴리스 MR | 묻지 않고 아래 계약대로 — 기본 브랜치끼리의 MR 은 이슈가 없는 것이 정상이다 |
+   | 그 밖 | **연결 없음** | 2 |
+
+2. **묻는다** — `AskUserQuestion` 한 번. 질문에 브랜치 이름과 기본 브랜치보다 앞선 커밋 수를 적는다
+   - 보기 : `이슈 역작성 — 호스트 (추천)` · `이슈 역작성 — 로컬` · `그대로 올림`
+   - remote 가 호스트로 판별되지 않으면 호스트 보기를 빼고 로컬을 `(추천)` 으로 둔다(`host-adapter.md`)
+3. **역작성을 고르면** — `Skill(wtflow:issue)` 로 `/wtflow:issue --from-commits '<브랜치>'`(로컬이면 `--local`)를 부른다
+   - 그 스킬이 이슈를 만들고 브랜치 이름을 `<prefix>/#<N>-<slug>` 로 바꾼다(그 스킬의 `## 커밋에서 역작성`). 이 자리에서 다시 묻지 않는다
+   - **돌아오면 바뀐 이름을 accumulator 로 아래 계약을 처음부터 돈다** — 호스트 이슈면 계약 7 의 `-i <N>` 로 MR 이 이슈에 엮이고,
+     로컬 이슈면 계약 0 이 로컬 MR 로 보낸다
+   - 그 스킬이 멈추거나 사용자가 그 확인에서 거절하면 MR 도 만들지 않고 멈춘다 — 다시 부르면 2 부터 다시 묻는다
+4. **그대로 올림을 고르면** — 지금 브랜치를 소스로 아래 계약을 돈다. 이슈가 없어 건너뛰는 것이 셋이다
+   - 계약 14 남은 작업 항목 · 계약 7 의 `-i`·`Closes`·날짜 칸 · 계약 13 `--step`(작업 항목이 없다 — 붙었으면 알리고 멈춘다)
+   - **MR 생성 명령 앞에 환경변수 `WTFLOW_ISSUELESS_MR=1` 을 붙인다** — `WTFLOW_ISSUELESS_MR=1 gh pr create …`.
+     MR 직접 생성 훅(`hooks/guard-issueless-mr.sh`)이 이슈 없는 생성을 막는데, 이 환경변수가 「물어서 그대로 올리기로 했다」 를 밝히는 유일한 수단이다
+   - ⚠️ **이 환경변수는 2 에서 `그대로 올림` 을 받은 뒤에만 붙인다** — 묻지 않고 붙이면 예외가 그대로 우회로가 된다
 
 ## 계약 (보장되어야 하는 것)
 

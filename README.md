@@ -17,7 +17,7 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
 
 ```
   /wtflow:milestone  여러 이슈에 걸친 큰 작업단위의 공통 계약 작성 + 이슈 분할 생성 ( wtflow:issue의 오케스트레이터, --close : 이슈가 전부 닫힌 마일스톤 닫기)
-  /wtflow:issue      3~5개의 작업항목을 포함한 이슈를 생성 (--local : 호스트 대신 로컬 이슈 #L<N>, --to-host L<N> : 로컬 이슈를 호스트로)
+  /wtflow:issue      3~5개의 작업항목을 포함한 이슈를 생성 (--local : 호스트 대신 로컬 이슈 #L<N>, --to-host L<N> : 로컬 이슈를 호스트로, --from-commits : 이슈 없이 쌓은 커밋으로 이슈 역작성)
   /wtflow:plan N     이슈번호(42 · L3)를 받아 작업계획 수립 — 작업 설명을 주면 이슈부터 만든다
   /wtflow:step N     N번째 작업 항목 하나를 구현·검증·커밋
   /wtflow:next       남은 첫 작업 항목 하나를 구현·검증·커밋
@@ -30,7 +30,7 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
   /wtflow:squash     커밋 이력을 고른 단위로 접어 별도 브랜치로 (원본 보존)
   /wtflow:clean      생성된 워크트리·브랜치·이슈 note 제거 (-e 8 9 : 8·9번만 남기고 전부, --merged : 병합된 작업 전부)
 
-  /wtflow:mr         작업 브랜치를 origin 에 올리고 MR 생성 (--clean : MR 을 올린 뒤 브랜치 정리, -f : 미병합본이 있어도 전부)
+  /wtflow:mr         작업 브랜치를 origin 에 올리고 MR 생성 — 이슈 없는 브랜치면 역작성부터 제안 (--clean : MR 을 올린 뒤 브랜치 정리, -f : 미병합본이 있어도 전부)
                      로컬 이슈 작업이면 로컬 MR 파일 작성 (--remote : 호스트 MR 로, --rewrite : 본문 다시 받기)
 ```
 
@@ -106,6 +106,19 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 - 위에 해당하지 않을 때 Claude Code 가 옵션 없는 `/wtflow:auto` 를 제안하면 `--no-quiz` 를 붙입니다
 - develop 에서 이슈 없이 고치다 `/wtflow:plan` 으로 넘어오면 그 변경을 새 작업 브랜치로 옮기고, 원본을 되돌릴지 묻습니다
 - 바꿀 것이 없으면 Claude Code 의 제안을 그대로 둡니다. 다른 플러그인이 낸 제안은 건드리지 않습니다
+
+### 이슈 없는 MR
+
+이슈도 계획도 없이 쌓은 커밋을 MR 로 올리려 하면 push 전에 멈추고 묻습니다 — 이슈 역작성(호스트) · 이슈 역작성(로컬) · 그대로 올림.
+
+| 올리는 길 | 묻는 곳 |
+|---|---|
+| `/wtflow:mr` | 스킬이 직접 |
+| `gh pr create` · `glab mr create` · `tea pr create` 직접 호출 | 훅(`hooks/guard-issueless-mr.sh`)이 막고 같은 질문으로 돌림 |
+
+- **역작성** — `/wtflow:issue --from-commits` 가 커밋에서 이슈를 쓰고 브랜치 이름을 `<prefix>/#<N>-<slug>` 로 바꿉니다. MR 은 그 이슈에 엮입니다
+- **그대로 올림** — 지금처럼 올라갑니다. 팀이 이슈 없는 MR 을 허용하는 정책은 그대로입니다
+- 이슈 번호가 붙은 작업 브랜치(mirror·squash 포함)와 develop·main·master 를 소스로 한 릴리스 MR 은 묻지 않습니다
 
 
 ## 로컬 이슈
