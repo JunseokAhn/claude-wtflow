@@ -16,7 +16,7 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
 ## 스킬
 
 ```
-  /wtflow:milestone  여러 이슈에 걸친 큰 작업단위의 공통 계약 작성 + 이슈 분할 생성 ( wtflow:issue의 오케스트레이터)
+  /wtflow:milestone  여러 이슈에 걸친 큰 작업단위의 공통 계약 작성 + 이슈 분할 생성 ( wtflow:issue의 오케스트레이터, --close : 이슈가 전부 닫힌 마일스톤 닫기)
   /wtflow:issue      3~5개의 작업항목을 포함한 이슈를 생성 (--local : 호스트 대신 로컬 이슈 #L<N>, --to-host L<N> : 로컬 이슈를 호스트로)
   /wtflow:plan N     이슈번호(42 · L3)를 받아 작업계획 수립 — 작업 설명을 주면 이슈부터 만든다
   /wtflow:step N     N번째 작업 항목 하나를 구현·검증·커밋
@@ -143,6 +143,7 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 ~/.claude/notes/<group>/
   <repo>/issue-<N>.md         착수 전 계약·배경의 1회 스냅샷 (issue 가 쓴다)
   _milestone/<iid>-<slug>.md  여러 이슈·레포가 공유하는 계약 (milestone 이 쓴다)
+  _milestone/closed/          닫은 마일스톤의 note (milestone --close 가 옮긴다)
 ```
 
 
