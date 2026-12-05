@@ -38,8 +38,8 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
 
 ```
 ~/.claude/notes/<group>/
-  _milestone/<식별자>-<slug>.md   ← 이 스킬이 만든다. 여러 이슈·레포가 공유하는 단일 실체
-  _milestone/closed/<식별자>-<slug>.md  ← --close 가 옮긴다. 아무 스킬도 읽지 않는다
+  _milestone/open/<식별자>-<slug>.md    ← 이 스킬이 만든다. 여러 이슈·레포가 공유하는 단일 실체
+  _milestone/closed/<식별자>-<slug>.md  ← --close 가 open/ 에서 옮긴다. 아무 스킬도 읽지 않는다
   <repo>/issue-<N>.md             ← wtflow:issue 계약 8 이 이슈당 1회 만든다
 ```
 
@@ -63,7 +63,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
    | GitLab | `glab api "projects/:id/milestones?include_parent_milestones=true&state=active&per_page=50"` |
    | GitHub | `gh api repos/<owner>/<repo>/milestones?state=open` |
    | Gitea | `tea milestones ls` |
-   | 로컬 | `ls ~/.claude/notes/<group>/_milestone/L*-*.md` — 머리 `milestone`(제목)·`ref`(`L<N>`) |
+   | 로컬 | `ls ~/.claude/notes/<group>/_milestone/open/L*-*.md` — 머리 `milestone`(제목)·`ref`(`L<N>`). 닫힌 것(`closed/`)은 목록에 넣지 않는다 |
 
    ⚠️ **GitLab 에서 `include_parent_milestones=true` 를 빼면 그룹 마일스톤이 안 나온다**(빈 배열).
    `title`·`web_url` 과 **그 호스트의 식별자**(GitLab `id`+`iid` / GitHub `number` / Gitea `id`)를
@@ -76,7 +76,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
    | GitLab | `glab api --method POST "groups/<group>/milestones" -f title="<제목>" -f description="<한 줄>"` |
    | GitHub | `gh api --method POST repos/<owner>/<repo>/milestones -f title="<제목>" -f description="<한 줄>"` |
    | Gitea | `tea milestones create --title "<제목>" --description "<한 줄>"` |
-   | 로컬 | 호출 없음 — 계약 4 의 note 를 만드는 것이 생성이다. 번호는 `_milestone/L*-*.md` 와 `_milestone/closed/L*-*.md` 를 함께 본 최댓값 + 1 — 닫힌 번호를 다시 쓰지 않는다 |
+   | 로컬 | 호출 없음 — 계약 4 의 note 를 만드는 것이 생성이다. 번호는 `_milestone/open/L*-*.md` 와 `_milestone/closed/L*-*.md` 를 함께 본 최댓값 + 1 — 닫힌 번호를 다시 쓰지 않는다 |
 
    - **로컬 마일스톤은 `--local` 이거나 remote 가 없을 때만 만든다** — 로컬 이슈와 같다(`host-adapter.md` 의 `## 로컬 이슈`).
      묶을 이슈가 전부 로컬 이슈여야 한다 — 호스트 이슈는 로컬 마일스톤에 배정할 칸이 없다
@@ -84,7 +84,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
    ⚠️ **조직 레벨이 없는 호스트에서는 저장소마다 같은 제목으로 만든다.** 조직 레벨 마일스톤을 만들
    방법을 찾지 말 것 — 없는 조직 레벨이다(`host-adapter.md`). 여러 저장소를 묶는 건 아래 note 가 맡는다
 
-4. **문서 경로 확정** — `~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`
+4. **문서 경로 확정** — `~/.claude/notes/<group>/_milestone/open/<식별자>-<slug>.md`. 처음 쓸 때 `mkdir -p ~/.claude/notes/<group>/_milestone/open`
    (`<식별자>`: GitLab `iid` / GitHub `number` / Gitea `id`. `<slug>`: 제목을 의미 기반 영어
    kebab-case, 최대 5단어). 있으면 **갱신 모드** — Read 후 병합, 통째로 덮어쓰지 않는다.
    **note 를 쓸 때마다 락을 잡고 다시 읽은 뒤 쓴다**(`note-lock.md`) — 다른 이슈 세션이 같은 note 를 고치고 있을 수 있다.
@@ -425,7 +425,7 @@ note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고�
 
 ## 마일스톤 닫기 (`--close`)
 
-**이슈가 전부 닫힌 마일스톤을 닫고 그 note 를 `closed/` 로 옮긴다.** 이슈는 닫을 수 있어도 마일스톤을 닫는 길이 없으면
+**이슈가 전부 닫힌 마일스톤을 닫고 그 note 를 `open/` 에서 `closed/` 로 옮긴다.** 이슈는 닫을 수 있어도 마일스톤을 닫는 길이 없으면
 끝난 마일스톤의 note 가 열린 것과 섞여 쌓인다. 이슈 하나를 정리할 때 note 를 지우면 남은 이슈의 plan 이 계약을 못 읽으므로
 마일스톤 단위로 닫는다.
 
@@ -442,7 +442,7 @@ note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고�
    - **닫기가 하나라도 실패하면 5 로 가지 않는다** — note 를 먼저 옮기면 열린 마일스톤의 이슈가 계약을 못 읽는다.
      닫은 저장소·실패한 저장소와 이유를 알린다
 5. **note 를 옮긴다** — 락 안에서(`note-lock.md`) `mkdir -p ~/.claude/notes/<group>/_milestone/closed` 뒤
-   `mv <note> ~/.claude/notes/<group>/_milestone/closed/`. 내용은 고치지 않는다 — 결정 기록·위험과 대응이 note 에만 있다
+   `mv ~/.claude/notes/<group>/_milestone/open/<식별자>-<slug>.md ~/.claude/notes/<group>/_milestone/closed/`. 내용은 고치지 않는다 — 결정 기록·위험과 대응이 note 에만 있다
    - **이 PC 에 note 가 없으면 건너뛴다** — 호스트 마일스톤만 닫고 그 사실을 한 줄로 알린다. 팀원 PC 가 흔하다
    - 락은 옮기기 전 경로로 잡고 같은 경로로 푼다
 6. **출력**
@@ -453,9 +453,9 @@ note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고�
    ✓ note 이동: ~/.claude/notes/<group>/_milestone/closed/<식별자>-<slug>.md   ← 옮긴 경우만
    ```
 
-- **닫힌 note 는 아무 스킬도 읽지 않는다** — `wtflow:plan` 계약 6b 와 착수 표 행 갱신은 `_milestone/<식별자>-*.md` 만 본다.
+- **닫힌 note 는 아무 스킬도 읽지 않는다** — `wtflow:plan` 계약 6b 와 착수 표 행 갱신은 `_milestone/open/<식별자>-*.md` 만 본다.
   닫힌 마일스톤에 배정된 이슈는 마일스톤 note 가 없는 이슈와 같이 간다
-- **다시 열기는 두지 않는다** — 필요하면 호스트에서 마일스톤을 열고 note 를 `closed/` 밖으로 손으로 옮긴다
+- **다시 열기는 두지 않는다** — 필요하면 호스트에서 마일스톤을 열고 note 를 `closed/` 에서 `open/` 으로 손으로 옮긴다
 - **이 스킬만 마일스톤을 닫는다** — `wtflow:merge --close` 가 마지막 열린 이슈를 닫으면 이 명령을 안내만 한다
 
 ## 되묻기

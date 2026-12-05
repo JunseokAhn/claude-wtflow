@@ -158,7 +158,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 | GitLab | 그룹 **또는** 프로젝트 | ✅ 그룹 마일스톤 | `id`(글로벌) · `iid`(프로젝트 안 번호) |
 | GitHub | 저장소만 | ❌ **조직 레벨이 없다** | `number` |
 | Gitea 계열 | 저장소만 | ❌ | `id` |
-| 로컬 | **로컬 마일스톤** — note 하나(`_milestone/L<N>-<slug>.md`). 로컬 이슈 머리의 `milestone` 칸으로 배정 | ❌ — 그 저장소의 로컬 이슈만 | `L<N>` |
+| 로컬 | **로컬 마일스톤** — note 하나(`_milestone/open/L<N>-<slug>.md`). 로컬 이슈 머리의 `milestone` 칸으로 배정 | ❌ — 그 저장소의 로컬 이슈만 | `L<N>` |
 
 **조직 레벨이 없는 호스트에서는 저장소 마일스톤으로 내리고, 여러 저장소를 묶는 일은 마일스톤 note 가 맡는다.**
 
@@ -168,7 +168,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - ⚠️ **없는 조직 레벨을 흉내내지 않는다** — 조직 레벨 마일스톤이 없는 호스트에서 그걸 만들려고
   API 를 뒤지지 않는다. 없으면 없는 것이다
 
-**note 경로에 쓰는 식별자도 다르다** — `~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`:
+**note 경로에 쓰는 식별자도 다르다** — `~/.claude/notes/<group>/_milestone/open/<식별자>-<slug>.md` (닫으면 `closed/`):
 
 | GitLab | GitHub | Gitea | 로컬 |
 |---|---|---|---|

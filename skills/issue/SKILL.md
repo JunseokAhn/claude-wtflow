@@ -255,7 +255,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
    GitLab `iid` · GitHub `number` · Gitea `id`)
 2. **건너뛴다 — 한 줄도 안 낸다** — 아래 중 하나면 정상 경로라 알리지 않는다(`progress-row-update.md` 의 `## 건너뛰는 경우` 와 같은 기준)
    - 마일스톤 배정이 없다
-   - 이 PC 에 그 마일스톤 note(`~/.claude/notes/<group>/_milestone/<식별자>-*.md`)가 없다
+   - 이 PC 에 그 마일스톤 note(`~/.claude/notes/<group>/_milestone/open/<식별자>-*.md`)가 없다
    - note 의 `이슈 분할` 표에 이 이슈 행이 없다
    - 반영한 이슈가 없다 — 사용자가 거부했거나 반영이 전부 실패했다
    - **`--no-milestone` 을 받았다** — 마일스톤 쪽이 부른 재작성이거나, 그 전파의 알림을 받은 세션이 변경만 옮긴 재작성이다. 거기서 다시 마일스톤을 부르면 같은 변경으로
