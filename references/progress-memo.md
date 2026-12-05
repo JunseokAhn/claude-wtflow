@@ -10,7 +10,7 @@
 
 ```
 <git-dir>/wtflow-memo          # git rev-parse --absolute-git-dir
-                               # 예 <저장소>/.git/worktrees/86-prompt-hint-progress/wtflow-memo
+                               # 예 <저장소>/.git/worktrees/86/wtflow-memo
 ```
 
 - **`git config` 에 적지 않는다** — `branch.<b>.*` 는 공용 `.git/config` 에 쓰여서, 워크트리에 격리된 세션은 그 쓰기를 거부당한다.

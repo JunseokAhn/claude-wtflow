@@ -4,7 +4,7 @@
 # 사용법: wtflow-mirror-state [-C <경로>] [<accumulator>]
 #
 #   -C <경로>        그 워킹트리 기준으로 본다 (훅처럼 남의 워킹트리를 볼 때). 기본은 현재 디렉토리
-#   <accumulator>    `<prefix>/#<N>-<slug>`. 생략하면 그 워킹트리의 현재 브랜치
+#   <accumulator>    `<prefix>/#<N>`(예전 꼴 `<prefix>/#<N>-<slug>`). 생략하면 그 워킹트리의 현재 브랜치
 #
 # 출력 — 한 줄에 하나, 칸은 탭으로 나눈다:
 #

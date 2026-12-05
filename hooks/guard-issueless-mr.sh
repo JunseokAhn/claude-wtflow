@@ -75,6 +75,6 @@ EOF
 
 [ -n "$blocked" ] || exit 0
 
-printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"연결된 이슈가 없는 브랜치(%s)에서 MR 을 만들려 했습니다. 이슈 없이 올리면 완료 조건·의도 재확인을 거치지 않은 채 리뷰로 넘어갑니다.\\n\\n먼저 AskUserQuestion 으로 사용자에게 물으세요 — 보기 : 이슈 역작성 — 호스트 (추천) · 이슈 역작성 — 로컬 · 그대로 올림.\\n- 역작성 : /wtflow:issue --from-commits '"'"'%s'"'"' (로컬이면 --local) — 커밋으로 이슈를 만들고 브랜치를 <prefix>/#<N>-<slug> 로 바꿉니다. 그 뒤 /wtflow:mr 로 올리세요\\n- 그대로 올림 : 같은 명령 앞에 %s 를 붙여 다시 실행하세요. 묻지 않고 붙이면 예외가 그대로 우회로가 됩니다\\n- 소스 브랜치를 알 수 없었다면 : -H/--head(gh·tea)·-s(glab) 로 소스 브랜치를 밝혀 다시 실행하세요\\n\\nMR 은 /wtflow:mr 로 올리면 이 질문까지 스킬이 합니다."}}\n' \
+printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"연결된 이슈가 없는 브랜치(%s)에서 MR 을 만들려 했습니다. 이슈 없이 올리면 완료 조건·의도 재확인을 거치지 않은 채 리뷰로 넘어갑니다.\\n\\n먼저 AskUserQuestion 으로 사용자에게 물으세요 — 보기 : 이슈 역작성 — 호스트 (추천) · 이슈 역작성 — 로컬 · 그대로 올림.\\n- 역작성 : /wtflow:issue --from-commits '"'"'%s'"'"' (로컬이면 --local) — 커밋으로 이슈를 만들고 브랜치를 <prefix>/#<N> 으로 바꿉니다. 그 뒤 /wtflow:mr 로 올리세요\\n- 그대로 올림 : 같은 명령 앞에 %s 를 붙여 다시 실행하세요. 묻지 않고 붙이면 예외가 그대로 우회로가 됩니다\\n- 소스 브랜치를 알 수 없었다면 : -H/--head(gh·tea)·-s(glab) 로 소스 브랜치를 밝혀 다시 실행하세요\\n\\nMR 은 /wtflow:mr 로 올리면 이 질문까지 스킬이 합니다."}}\n' \
   "$blocked" "$blocked" "$SENTINEL"
 exit 0

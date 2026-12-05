@@ -2,8 +2,8 @@
 # wtflow-rename-work — 작업 하나의 이름을 통째로 바꾼다: accumulator · mirror(-NNN) · 스쿼시(-squash) · 워크트리 경로
 #
 # 사용법: wtflow-rename-work <옛 accumulator> <새 accumulator>
-#   예)  wtflow-rename-work 'feat/+dark-mode'     'feat/#L3-dark-mode'   # 예전 +slug 작업을 로컬 이슈로
-#        wtflow-rename-work 'feat/#L3-dark-mode'  'feat/#95-dark-mode'   # 로컬 이슈를 호스트 이슈로
+#   예)  wtflow-rename-work 'feat/+dark-mode'  'feat/#L3'   # 예전 +slug 작업을 로컬 이슈로
+#        wtflow-rename-work 'feat/#L3'         'feat/#95'   # 로컬 이슈를 호스트 이슈로
 #
 # 이슈 번호가 바뀌는 자리는 둘이다 — 예전 이슈 없는 작업(+slug)을 이슈로 옮길 때, 로컬 이슈를 호스트 이슈로
 # 옮길 때. 둘 다 작업물·커밋은 그대로 두고 이름만 바꾼다. 하나씩 손으로 바꾸면 mirror 하나만 빠져도

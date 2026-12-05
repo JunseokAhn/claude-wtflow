@@ -138,7 +138,7 @@ accumulator 와 mirror 의 커밋 SHA 는 하나도 안 바뀐다. 그래서 `wt
 
 8. **미리보기 → 확인 → 생성 순서를 지킨다.** `--dry-run` 이 아니어도 **항상 미리보기를 먼저 낸다**:
    ```
-   feat/#37-commit-squash-skill  15커밋  →  feat/#37-commit-squash-skill-squash  4커밋
+   feat/#37  15커밋  →  feat/#37-squash  4커밋
 
      -001  252cd91 feat(worktree): 스쿼시 브랜치 이름 규칙 신설 …            (1커밋)
      -002  a1b2c3d feat(squash): 커밋 스쿼시 스킬 신설                      (7커밋 접힘)

@@ -106,24 +106,24 @@ git branch --list '*/#<N>-*' --format='%(refname:short)'
 
    | 현재 브랜치 | 처리 |
    |---|---|
-   | accumulator(`<prefix>/#<N>-<slug>`) | 그 자리에서 머지한다 — 아무것도 옮기지 않는다 |
+   | accumulator(`<prefix>/#<N>`) | 그 자리에서 머지한다 — 아무것도 옮기지 않는다 |
    | mirror(`-<NNN>`) | accumulator 워크트리로 세션을 옮긴 뒤 머지한다 (아래 절차) |
    | 기본 브랜치 · detached | 보고하고 멈춘다 |
 
    **mirror 에서 옮겨 가는 절차** — 네 단계이고, 중간에 실패하면 멈춘다:
 
    1. **accumulator 이름을 뗀다** — mirror 이름 끝의 `-<NNN>` **하나만** 잘라낸다.
-      `feat/#70-brush-smallmask-rle-format-004` → `feat/#70-brush-smallmask-rle-format`.
-      ⚠️ slug 에도 숫자가 들어가므로 **끝의 `-[0-9][0-9][0-9]` 에만** 건다
+      `feat/#70-004` → `feat/#70`.
+      ⚠️ 예전 꼴은 slug 에도 숫자가 들어가므로 **끝의 `-[0-9][0-9][0-9]` 에만** 건다
    2. **워크트리를 찾는다** — `git worktree list --porcelain` 에서 그 브랜치가 체크아웃된 경로.
       `git branch --list` 의 `+` 마커로 판정하지 않는다 — 어느 경로인지를 알려주지 않는다
    3. **없으면 붙인다** — 브랜치는 살아 있는데 워크트리만 없는 상태는 정상 경로다
       (`wtflow-clean -w` 가 워크트리만 걷어낸 뒤). accumulator 이름으로 경로를 만들어 붙인다:
       ```
-      git worktree add '.claude/worktrees/<N>-<slug>' '<accumulator>'
+      git worktree add '.claude/worktrees/<N>' '<accumulator>'
       ```
       - **브랜치 생성 옵션을 붙이지 않는다** — 있는 브랜치를 붙이는 것이지 새로 만드는 게 아니다
-      - 경로는 accumulator 에서 prefix 와 `#` 를 뗀 것(`<N>-<slug>`) —
+      - 경로는 accumulator 에서 prefix 와 `#` 를 뗀 것(`<N>`, 예전 꼴이면 `<N>-<slug>`) —
         `worktree-discipline.md` 의 `## 브랜치 이름 규칙` 그대로라 `plan` 이 만든 자리와 같다
       - **accumulator 브랜치 자체가 없으면 여기서 멈춘다** — 붙일 base 가 없다
    4. **진입한다** — `EnterWorktree({ path })`. `cd` 로 대신하지 않는다
@@ -425,7 +425,7 @@ git branch --list '*/#<N>-*' --format='%(refname:short)'
 워크트리를 새로 붙였으면 그 사실도 같이 적는다. 안 적으면 머지 커밋이 어디 쌓였는지 모른다.
 
 ```
-세션 이동: feat/#70-…-004 → .claude/worktrees/70-brush-smallmask-rle-format (워크트리 새로 붙임)
+세션 이동: feat/#70-004 → .claude/worktrees/70 (워크트리 새로 붙임)
 ```
 
 **계약 10 이면** — 스크립트 출력 원문 / 원본 tip 이 대상에 들어갔는지 한 줄 / push 안 됨 명시. 충돌을 풀었으면
