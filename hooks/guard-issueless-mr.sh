@@ -23,19 +23,12 @@ SENTINEL='WTFLOW_ISSUELESS_MR=1'
 
 payload=$(cat)
 
-if command -v jq >/dev/null 2>&1; then
-  cmd=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
-  cwd=$(printf '%s' "$payload" | jq -r '.cwd // empty' 2>/dev/null)
-elif command -v python3 >/dev/null 2>&1; then
-  cmd=$(printf '%s' "$payload" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("tool_input",{}).get("command",""))
-except Exception: pass' 2>/dev/null) || exit 0
-  cwd=$(printf '%s' "$payload" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("cwd",""))
-except Exception: pass' 2>/dev/null)
-else
-  exit 0
-fi
+# command·cwd 추출 — jq·python3 없이 POSIX awk 로 읽는다(맥·리눅스·윈도우 Git Bash 공통 — hooks/lib/json.awk)
+command -v awk >/dev/null 2>&1 || exit 0   # awk 없음 → fail-open
+lib=$(dirname "$0")/lib
+jget() { printf '%s' "$1" | LC_ALL=C awk -v path="$2" -f "$lib/json.awk" -f "$lib/json-get.awk" 2>/dev/null; }
+cmd=$(jget "$payload" tool_input.command) || exit 0
+cwd=$(jget "$payload" cwd)
 
 [ -n "$cmd" ] || exit 0
 
