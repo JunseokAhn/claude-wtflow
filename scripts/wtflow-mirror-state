@@ -12,6 +12,9 @@
 #   head         <짧은 해시>
 #   base         <짧은 해시>    기본 브랜치(origin/develop → develop → origin/main → main)와의 merge-base. 못 찾으면 -
 #                               branch.<accumulator>.wtflowBase(선행 브랜치)와의 merge-base 가 HEAD 에 더 가까우면 그것
+#   mirrorbase   <이름>         새 mirror·스쿼시를 붙일 이름 — `<이름>-<NNN>`·`<이름>-squash`.
+#                               `<prefix>/#<N>`(slug 를 뗀 것). 예전 꼴 mirror(`<accumulator>-<NNN>`)가 이미 있으면
+#                               그 작업은 끝까지 그 꼴로 잇는다 — accumulator 이름 그대로(#83)
 #   mirror       <NNN>  <브랜치>  <짧은 해시>  <관계>  <제목>
 #   top          <브랜치>       HEAD 의 조상(또는 HEAD 자신)인 mirror 중 HEAD 에 가장 가까운 것. 없으면 -
 #   unclassified <짧은 해시>  <제목>   base..HEAD 중 어느 mirror tip 에서도 닿지 않는 커밋
@@ -74,9 +77,24 @@ if [ -n "$pred" ] && g rev-parse --verify --quiet "$pred^{commit}" >/dev/null; t
   fi
 fi
 
+# mirror 는 두 꼴을 다 읽는다 — 번호에 바로 붙은 `<prefix>/#<N>-NNN` 과 예전 꼴 `<accumulator>-NNN`(#83).
+# `+slug` 작업은 번호가 없어 accumulator 이름 그대로다
+short=$(printf '%s' "$acc" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p')
+[ -n "$short" ] || short=$acc
+mirror_refs=$(g for-each-ref --format='%(refname:short)' "refs/heads/${short}-[0-9][0-9][0-9]" 2>/dev/null)
+mirrorbase=$short
+if [ "$acc" != "$short" ]; then
+  old_refs=$(g for-each-ref --format='%(refname:short)' "refs/heads/${acc}-[0-9][0-9][0-9]" 2>/dev/null)
+  if [ -n "$old_refs" ]; then
+    mirrorbase=$acc
+    mirror_refs=$(printf '%s\n%s\n' "$mirror_refs" "$old_refs")
+  fi
+fi
+
 printf 'accumulator\t%s\n' "$acc"
 printf 'head\t%s\n' "$(g rev-parse --short "$head")"
 if [ -n "$base" ]; then printf 'base\t%s\n' "$(g rev-parse --short "$base")"; else printf 'base\t-\n'; fi
+printf 'mirrorbase\t%s\n' "$mirrorbase"
 
 top=''; top_gap=-1; tips=''
 while read -r ref; do
@@ -103,7 +121,7 @@ while read -r ref; do
   fi
   printf 'mirror\t%s\t%s\t%s\t%s\t%s\n' "${ref##*-}" "$ref" "$(g rev-parse --short "$sha")" "$rel" "$(g log -1 --format=%s "$sha")"
 done <<EOF
-$(g for-each-ref --format='%(refname:short)' "refs/heads/${acc}-[0-9][0-9][0-9]" 2>/dev/null)
+$mirror_refs
 EOF
 
 printf 'top\t%s\n' "${top:--}"

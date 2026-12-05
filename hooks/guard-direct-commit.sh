@@ -83,6 +83,10 @@ printf '%s' "$branch" | grep -Eq -- '-([0-9]{3}|squash)$' && exit 0
 
 head=$(git -C "$target" rev-parse HEAD 2>/dev/null) || exit 0
 
+# mirror 는 두 꼴이다 — 번호에 바로 붙은 `<prefix>/#<N>-NNN`, 예전 꼴 `<accumulator>-NNN`(#83)
+short=$(printf '%s' "$branch" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p')
+[ -n "$short" ] || short=$branch
+
 # ── 1단계 : HEAD 에 없는 커밋을 가진 mirror 를 먼저 흡수한다 ─────────────────────────────
 # 사용자가 자기 체크아웃에서 mirror 브랜치에 커밋하면 그 커밋은 작업 브랜치에 없다. 흡수하지
 # 않으면 두 줄이 갈라진 채로 쌓이고, 나중에 어느 쪽을 버릴지 사람이 골라야 한다.
@@ -106,7 +110,8 @@ while read -r ref; do
   fi
   head=$(git -C "$target" rev-parse HEAD 2>/dev/null) || exit 0
 done <<EOF
-$(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch}-[0-9][0-9][0-9]" 2>/dev/null)
+$(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${short}-[0-9][0-9][0-9]" 2>/dev/null)
+$([ "$short" = "$branch" ] || git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch}-[0-9][0-9][0-9]" 2>/dev/null)
 EOF
 
 # ── 2단계 : 최상단 mirror 를 tip 으로 끌어올린다 ────────────────────────────────────────

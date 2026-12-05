@@ -10,7 +10,7 @@
 # Step 귀속이 끊기고, 경로가 옛 번호로 남는다.
 #
 # - 브랜치 메모(branch.<이름>.wtflowTitle)는 git branch -m 이 따라 옮긴다 — 세션 이름은 다음 입력부터 바뀐다
-# - 워크트리 경로는 새 이름의 규칙(.claude/worktrees/<N>, 예전 꼴이면 <N>-<slug>)으로 옮긴다
+# - 워크트리 경로는 옛 경로의 꼴 그대로 새 번호로 옮긴다(.claude/worktrees/<N>, 예전 꼴이면 <N>-<slug>)
 #   - 지금 셸이 그 워크트리 안이면 옮기지 않는다 — 세션의 작업 디렉토리가 사라진다.
 #     브랜치 이름만 바꾸고, 밖에서 돌릴 명령을 찍고 종료 3 으로 끝낸다
 # - origin 은 건드리지 않는다. 이미 push 한 mirror 가 있으면 원격의 옛 이름은 그대로 남는다
@@ -37,34 +37,50 @@ printf '%s' "$new" | grep -Eq '^[^/]+/#L?[0-9]+(-.+)?$' \
 printf '%s' "$new" | grep -Eq -- '-([0-9]{3}|squash)$' && die "새 이름이 -NNN·-squash 로 끝나면 accumulator 로 안 읽힙니다: $new"
 ref_exists "$old" || die "옛 accumulator 가 없습니다: $old"
 
-# 옛 이름에 딸린 것 — mirror 와 스쿼시
-tails=$(git for-each-ref --format='%(refname:short)' "refs/heads/${old}-*" \
-  | while IFS= read -r b; do printf '%s\n' "${b#"$old"}"; done \
-  | grep -E -- '^-([0-9]{3}|squash)$' || true)
+# 옛 이름에 딸린 것 — mirror 와 스쿼시. 두 꼴이다(#83): 번호에 바로 붙은 `<prefix>/#<N>-NNN`·`-squash` 와
+# 예전 꼴 `<accumulator>-NNN`·`-squash`. 각자 그 꼴 그대로 새 이름에 붙인다
+short_of() { local s; s=$(printf '%s' "$1" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p'); printf '%s' "${s:-$1}"; }
+old_short=$(short_of "$old"); new_short=$(short_of "$new")
+tails_of() {
+  git for-each-ref --format='%(refname:short)' "refs/heads/$1-*" \
+    | while IFS= read -r b; do printf '%s\n' "${b#"$1"}"; done \
+    | grep -E -- '^-([0-9]{3}|squash)$' || true
+}
+# 짝 — 옛 이름 <탭> 새 이름
+pairs=$(
+  if [ "$old_short" != "$old" ]; then
+    tails_of "$old" | while IFS= read -r t; do [ -n "$t" ] && printf '%s\t%s\n' "${old}${t}" "${new}${t}"; done
+  fi
+  tails_of "$old_short" | while IFS= read -r t; do [ -n "$t" ] && printf '%s\t%s\n' "${old_short}${t}" "${new_short}${t}"; done
+)
 
 # 새 이름이 하나라도 이미 있으면 아무것도 안 바꾼다 — 반쯤 바뀐 상태가 가장 나쁘다
 ref_exists "$new" && die "새 이름이 이미 있습니다: $new"
-while IFS= read -r t; do
-  [ -n "$t" ] || continue
-  ref_exists "${new}${t}" && die "새 이름이 이미 있습니다: ${new}${t}"
-done <<< "$tails"
+while IFS=$'\t' read -r _ n; do
+  [ -n "$n" ] || continue
+  ref_exists "$n" && die "새 이름이 이미 있습니다: $n"
+done <<< "$pairs"
 
 # 워크트리 — 옛 accumulator 를 체크아웃한 것
 wt_old=$(git worktree list --porcelain | awk -v b="refs/heads/$old" '
   /^worktree /{p=substr($0,10)} $0=="branch " b {print p; exit}')
 
+# 경로는 옛 경로의 꼴을 따른다 — 번호만(`<N>`)이면 새 번호만, 예전 꼴(`<N>-<slug>`)이면 새 이름의 번호·slug
 rest=${new#*/}; rest=${rest#\#}
+num_old=${old_short#*/}; num_old=${num_old#\#}
+num_new=${new_short#*/}; num_new=${num_new#\#}
+if [ -n "$wt_old" ] && [ "$(basename "$wt_old")" = "$num_old" ]; then rest=$num_new; fi
 wt_new="$main_root/.claude/worktrees/$rest"
 if [ -n "$wt_old" ] && [ "$wt_old" != "$wt_new" ] && [ -e "$wt_new" ]; then
   die "옮길 경로가 이미 있습니다: $wt_new"
 fi
 
 # 이름 바꾸기 — 딸린 것부터, accumulator 는 마지막
-while IFS= read -r t; do
-  [ -n "$t" ] || continue
-  git branch -m "${old}${t}" "${new}${t}" || die "${old}${t} 이름을 못 바꿨습니다 — 앞에서 바꾼 것은 그대로입니다."
-  printf '바꿈: %s → %s\n' "${old}${t}" "${new}${t}"
-done <<< "$tails"
+while IFS=$'\t' read -r o n; do
+  [ -n "$o" ] || continue
+  git branch -m "$o" "$n" || die "$o 이름을 못 바꿨습니다 — 앞에서 바꾼 것은 그대로입니다."
+  printf '바꿈: %s → %s\n' "$o" "$n"
+done <<< "$pairs"
 git branch -m "$old" "$new" || die "$old 이름을 못 바꿨습니다 — mirror 는 이미 새 이름입니다."
 printf '바꿈: %s → %s\n' "$old" "$new"
 
