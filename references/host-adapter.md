@@ -130,7 +130,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 의 `## 로컬 MR`)
   - 로컬 MR 은 메인 체크아웃 `.claude/mrs/L<N>.md` 하나다 — 번호는 로컬 이슈 그대로, 읽고 쓰는 길은 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr`
   - 본문 쓰기는 로컬 이슈와 같은 계약이다 — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`, 그 경로는 `wtflow:mr --rewrite` 하나다
-  - `/wtflow:merge --local` 이 합친 뒤 `.claude/mrs/closed/` 로 옮긴다. 커밋 제외는 `.git/info/exclude` 의 `.claude/mrs/`
+  - `/wtflow:merge --into develop` 이 합친 뒤 `.claude/mrs/closed/` 로 옮긴다. 커밋 제외는 `.git/info/exclude` 의 `.claude/mrs/`
 
 ## 이슈 날짜 칸 — 있는 호스트에만 쓴다
 

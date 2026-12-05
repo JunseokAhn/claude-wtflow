@@ -160,7 +160,7 @@ case $cmd in
     ;;
 
   close)
-    # merge --local 이 작업을 합친 뒤 부른다. 로컬 MR 없이 합치는 작업도 흔해서 없으면 조용히 끝낸다
+    # merge --into develop 이 작업을 합친 뒤 부른다. 로컬 MR 없이 합치는 작업도 흔해서 없으면 조용히 끝낸다
     [ $# -ge 1 ] || usage
     n=$(num_of "$1") || exit 1
     [ -f "$closed/L$n.md" ] && { echo "로컬 MR L$n 은 이미 닫혀 있습니다."; exit 0; }

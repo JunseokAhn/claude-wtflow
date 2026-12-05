@@ -26,7 +26,7 @@ claude cli로 병렬작업을 수행할 때 필요한 요청들을 스킬로 만
   /wtflow:briefing   작업 중 맥락 다시 잡기 (한 것 · 정한 이유 · 다음 항목 · 남은 항목)
   /wtflow:summary    작업을 마친 뒤 결과를 문서형태로 정리 (--mr : MR 본문)
 
-  /wtflow:merge      워크트리 충돌시 해소 (--local : MR 없이 로컬 develop 에 합친 뒤 정리, --close : 이슈도 닫기)
+  /wtflow:merge      워크트리 충돌시 해소 (--from·--into : 원본·대상 지정, --into develop --clean : MR 없이 로컬 develop 에 합친 뒤 정리, --close : 이슈도 닫기)
   /wtflow:squash     커밋 이력을 고른 단위로 접어 별도 브랜치로 (원본 보존)
   /wtflow:clean      생성된 워크트리·브랜치·이슈 note 제거 (-e 8 9 : 8·9번만 남기고 전부, --merged : 병합된 작업 전부)
 
@@ -101,7 +101,7 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 | 작업 브랜치 · 작업 항목 전부 닫힘 | `/wtflow:mr` |
 
 - **이슈 없이 바꾼 코드** — 커밋 안 한 추적 파일 변경, 또는 기본·작업 브랜치가 아닌 브랜치의 커밋.
-  `merge --local` 을 쓰면 develop 이 origin 보다 앞서는 게 정상이라 그건 세지 않습니다
+  `merge --into develop` 을 쓰면 develop 이 origin 보다 앞서는 게 정상이라 그건 세지 않습니다
 - **`--no-quiz` 를 붙입니다** — 퀴즈만 빼고 결정·의도 재확인은 남깁니다. 질문을 전부 끄는 `--no-ask` 는 직접 칠 때만 씁니다
 - 위에 해당하지 않을 때 Claude Code 가 옵션 없는 `/wtflow:auto` 를 제안하면 `--no-quiz` 를 붙입니다
 - develop 에서 이슈 없이 고치다 `/wtflow:plan` 으로 넘어오면 그 변경을 새 작업 브랜치로 옮기고, 원본을 되돌릴지 묻습니다
@@ -133,7 +133,7 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 | 브랜치 | `feat/#42-dark-mode` | `feat/#L3-dark-mode` |
 | 마일스톤 | 호스트 마일스톤 | `/wtflow:milestone --local` — 로컬 이슈만 묶고 착수 표는 마일스톤 note 안에 |
 | MR | 호스트 MR | 로컬 MR `.claude/mrs/L<N>.md` — 본문은 호스트 MR 과 같고 커밋되지 않습니다. 호스트에 올리려면 `/wtflow:mr --remote` |
-| 합치기 | 호스트에서 MR 머지 | `/wtflow:merge --local` — 합친 뒤 로컬 MR 을 `closed/` 로 옮깁니다 |
+| 합치기 | 호스트에서 MR 머지 | `/wtflow:merge --into develop --clean` — 합친 뒤 로컬 MR 을 `closed/` 로 옮깁니다 |
 | 보이는 범위 | 팀 전체 | 그 PC 에만 — 공유하려면 `/wtflow:issue --to-host L3` |
 
 예전 이슈 없는 작업(`feat/+dark-mode`)은 이슈를 만든 뒤 `scripts/wtflow-rename-work` 로 이름을 바꿔 옮깁니다.
@@ -166,7 +166,7 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 | 언제 | 묻는 것 | 고르면 |
 |---|---|---|
 | 구현 중 마일스톤 공통 계약대로 짤 수 없을 때 | 계약을 바꿀지 · 계약대로 다시 짤지 · 멈출지 | `/wtflow:milestone --rewrite` → 묶인 이슈·작업 중 세션까지 전파 |
-| 작업을 마친 보고에 다른 이슈로 넘길 변경이 남을 때 (auto 순회 끝 · step 마지막 항목 · merge --local) | 그 이슈에 반영할지 · 새 이슈로 만들지 · 보고에만 남길지 | `/wtflow:issue --rewrite <번호>` 또는 새 이슈 생성 |
+| 작업을 마친 보고에 다른 이슈로 넘길 변경이 남을 때 (auto 순회 끝 · step 마지막 항목 · merge --into develop) | 그 이슈에 반영할지 · 새 이슈로 만들지 · 보고에만 남길지 | `/wtflow:issue --rewrite <번호>` 또는 새 이슈 생성 |
 
 미확인 사실·push 여부처럼 옮길 문서가 없는 비고는 묻지 않고 보고에만 남깁니다.
 `/wtflow:auto --no-ask` 에서는 다른 이슈로 넘길 변경을 묻지 않고 대상 이슈 번호와 함께 보고에만 남깁니다. 마일스톤 계약 멈춤은 공통 계약을 모델이 정하지 않도록 `--no-ask` 여도 묻습니다.

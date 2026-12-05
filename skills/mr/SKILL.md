@@ -307,7 +307,7 @@ push 하면 리뷰를 건너뛴다 — 그 길을 쓰지 않는다.
 ## 로컬 MR (로컬 이슈 작업 · `--remote` 없음)
 
 **호스트가 없는 로컬 이슈 작업도 무엇을 왜 바꿨는지를 MR 본문으로 남긴다.** 메인 체크아웃의 `.claude/mrs/L<N>.md` 하나이고,
-본문 형식은 호스트 MR 과 같다. 합치는 것은 `/wtflow:merge --local` 이고, 그 스킬이 합친 뒤 이 파일을 `.claude/mrs/closed/` 로 옮긴다.
+본문 형식은 호스트 MR 과 같다. 합치는 것은 `/wtflow:merge --into develop` 이고, 그 스킬이 합친 뒤 이 파일을 `.claude/mrs/closed/` 로 옮긴다.
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr <new|view|edit> L<N> …
@@ -322,14 +322,14 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr <new|view|edit> L<N> …
 | 14 남은 작업 항목 | **그대로** — 계약 1 앞에 돈다. `- [ ]` 가 남았으면 파일을 쓰지 않고 멈춘다 |
 | 4 이미 있는 MR | **먼저 본다** — `wtflow-local-mr view L<N> --path` 가 경로를 찍으면(열림·닫힘 모두) 그 경로를 알리고 끝낸다. 덮어쓰지 않는다. 본문을 다시 받으려면 `--rewrite` |
 | 1 소스 브랜치 | **push 하지 않는다.** 스쿼시 브랜치 질문은 그대로 — 고른 쪽이 머리 `source` 와 계약 9 의 정리 문서 범위다 |
-| 5 `wtflow:merge` 먼저 | **부르지 않는다** — 합치는 `merge --local` 이 develop 을 먼저 받지 않는다(머지 커밋을 작업당 하나로). 충돌은 그 스킬이 합칠 때 푼다 |
+| 5 `wtflow:merge` 먼저 | **부르지 않는다** — 합치는 `merge --into develop` 이 develop 을 먼저 받지 않는다(머지 커밋을 작업당 하나로). 충돌은 그 스킬이 합칠 때 푼다 |
 | 2 제목 | `wtflow-local-issue view L<N> --title` 그대로. `-t` 가 주어지면 그것 |
 | 3·6 force-push·비대화형 | 해당 없음 |
 | 7 이슈 연결·날짜 칸 | 해당 없음 — 파일 이름이 이슈 번호이고 로컬 이슈에는 날짜 칸이 없다 |
 | 8 `--draft` | **받지 않는다** — 붙었으면 무시하고 그 사실을 알린다 |
 | 9·10·11 본문 | **그대로** — 정리 문서 `--mr --no-fence`, 상한 대조, 파일 경유(`-F <본문파일>`), 못 얻으면 쓰지 않는다 |
-| 12 `--clean` | **하지 않는다** — 합치기(`merge --local`)가 이 워크트리에서 돌아야 한다. 붙었으면 무시하고 그 사실을 알린다 |
-| 13 `--step <N>` | **받지 않는다** — 파일이 이슈당 하나라 「N 까지」 를 담을 자리가 없다. 멈추고 `/wtflow:merge --local --step <N>` 을 알린다 |
+| 12 `--clean` | **하지 않는다** — 합치기(`merge --into develop --clean`)가 이 워크트리에서 돌아야 한다. 붙었으면 무시하고 그 사실을 알린다 |
+| 13 `--step <N>` | **받지 않는다** — 파일이 이슈당 하나라 「N 까지」 를 담을 자리가 없다. 멈추고 `/wtflow:merge --into develop --step <N>` 을 알린다 |
 
 **쓴다** — 본문 파일이 준비되면 한 줄:
 
@@ -346,9 +346,9 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr new L<N> -t "<제목>" -F <본문�
 ✓ 로컬 MR: <파일 경로>
 
 다음 단계 — 합치기:
-  /wtflow:merge --local         로컬 develop 에 합친 뒤 브랜치 정리
-  /wtflow:merge --local --close 로컬 develop 에 합치고 정리한 뒤 이슈 닫기
-  /wtflow:mr --remote           로컬 MR 대신 호스트 MR 로 올림
+  /wtflow:merge --into develop --clean          로컬 develop 에 합친 뒤 브랜치 정리
+  /wtflow:merge --into develop --clean --close  로컬 develop 에 합치고 정리한 뒤 이슈 닫기
+  /wtflow:mr --remote                           로컬 MR 대신 호스트 MR 로 올림
 ```
 
 ## 재작성 모드 (`--rewrite`)
