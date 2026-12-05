@@ -1,6 +1,6 @@
 ---
 name: issue
-description: 이슈 생성·본문 재작성 + 착수 전 계약을 이슈 note 로 1회 기록 (브랜치·워크트리·Step 분해는 wtflow:plan 몫). GitHub·GitLab·Gitea 를 remote 주소로 가려 부르고, 호스트가 없거나 --local 이면 로컬 이슈 #L<N> 으로 만들고, --to-host 로 호스트 이슈로 옮긴다. "이슈 만들어줘/등록/GitHub에 올려줘/GitLab에 올려줘" 와 "이슈 본문 다시 써줘/갱신해줘/반영해줘" 의도에 자율 호출. 이슈 본문을 바꾸는 유일한 경로 — 이슈 수정 명령 직접 호출 금지. prefix 자동, 이슈 본문은 "무엇/왜" + 큰 틀 작업 항목만 담아 자족적으로 유지.
+description: 이슈 생성·본문 재작성 + 착수 전 계약을 이슈 note 로 1회 기록 (브랜치·워크트리·Step 분해는 wtflow:plan 몫). GitHub·GitLab·Gitea 를 remote 주소로 가려 부르고, 호스트가 없거나 --local 이면 로컬 이슈 #L<N> 으로 만들고, --to-host 로 호스트 이슈로 옮기고, --from-commits 로 이슈 없이 쌓은 커밋에서 이슈를 역작성해 그 브랜치를 작업 브랜치로 바꾼다. "이슈 만들어줘/등록/GitHub에 올려줘/GitLab에 올려줘" 와 "이슈 본문 다시 써줘/갱신해줘/반영해줘" 의도에 자율 호출. 이슈 본문을 바꾸는 유일한 경로 — 이슈 수정 명령 직접 호출 금지. prefix 자동, 이슈 본문은 "무엇/왜" + 큰 틀 작업 항목만 담아 자족적으로 유지.
 allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1 gh *), Bash(WTFLOW_BODY_REWRITE=1 glab *), Bash(WTFLOW_BODY_REWRITE=1 tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(WTFLOW_BODY_REWRITE=1 */scripts/wtflow-local-issue *), Bash(mkdir *), Bash(ls *), Read, Write, Glob, Bash(*/scripts/wtflow-rename-work *), Bash(mv *), AskUserQuestion, Skill, EnterWorktree, ExitWorktree, ListAgents, SendMessage
 ---
 
@@ -32,6 +32,12 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 
 - 자연어: "로컬 이슈 L3 GitHub 에 올려줘", "L3 호스트 이슈로 바꿔줘", "로컬 이슈 공유해야 해" 등
 - 슬래시: `/wtflow:issue --to-host L<N> [-R <group>/<repo>]`
+
+**커밋에서 역작성** (아래 `## 커밋에서 역작성`)
+
+- 자연어: "지금까지 커밋으로 이슈 만들어줘", "이 브랜치 이슈로 묶어줘", "이슈 없이 한 작업 이슈로 올려줘" 등
+- 슬래시: `/wtflow:issue --from-commits [<브랜치>] [-R <group>/<repo>] [--local]`
+- **`/wtflow:mr` 과 MR 직접 생성 훅이 이슈 없는 MR 을 멈춘 뒤 이 경로를 안내한다** — 이슈도 plan 도 없이 쌓은 커밋을 이슈로 묶는 자리다
 
 ⚠️ **이슈 본문을 바꾸는 경로는 재작성 모드 하나다** — 규율은 `body-rewrite.md` 가 갖는다.
 
@@ -130,6 +136,8 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 ⚠️ **브랜치 이름을 여기서 정하지 않는다.** accumulator 이름(`<prefix>/#<N>-<slug>`)의 유도와
 생성은 전부 `/wtflow:plan` 몫이다 — 이 스킬이 이름을 정해도 넘길 채널이 없어(세션이 끊기면
 사라진다) 양쪽이 slug 를 따로 유도하는 결과만 남는다. **소유자를 하나로 둔다.**
+**예외는 `--from-commits` 하나다** — 커밋이 이미 쌓인 브랜치를 plan 없이 곧바로 MR 로 잇는 자리라,
+이름을 넘겨받을 plan 이 없다(`## 커밋에서 역작성` 4).
 
 10. **진행 방향 선택 — 실행은 계약 4 본문 작성 앞** — 번호는 뒤지만 실행 순서는 3 과 4 사이다.
     번호를 끼워 넣으면 `계약 4`·`계약 8` 을 가리키는 `wtflow:milestone` 이 어긋난다.
@@ -350,6 +358,46 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
   번호 `<M>` 과 남은 명령(`wtflow-rename-work …`·`close L<N>`)을 그대로 적는다. 호스트 이슈를 지우지 않는다
 - **origin 에 올린 mirror 가 있으면 옛 이름이 원격에 남는다** — 지우지 않고 그 사실만 한 줄로 알린다
 
+## 커밋에서 역작성 (`--from-commits [<브랜치>]`)
+
+**이슈도 plan 도 없이 쌓은 커밋을 이슈 하나로 묶고, 그 브랜치를 이슈 번호가 붙은 작업 브랜치로 바꾼다.**
+Tab 제안만 따라 작업을 이어 가다 MR 을 올리면 완료 조건·의도 재확인을 거치지 않은 채 리뷰로 넘어간다.
+일은 이미 끝났으니 이슈를 커밋에서 거꾸로 쓰고, 이름을 바꿔 그 자리에서 MR 이 이슈에 엮이게 한다.
+
+1. **대상 브랜치를 정한다** — 인자가 있으면 그것, 없으면 지금 브랜치(`git symbolic-ref --short HEAD`)
+   - **이미 작업 브랜치면 멈춘다** — accumulator 이름에 `/#<N>-`·`/#L<N>-` 가 있으면 이슈가 이미 엮여 있다. 그 번호를 알린다
+   - **기본 브랜치(`develop`·`main`·`master`)면 멈춘다** — 이름을 바꿀 수 없고, 기본 브랜치를 소스로 한 MR 은 릴리스 MR 이다
+   - 예전 이슈 없는 작업(`/+<slug>`)이면 이 절차가 아니라 `worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`
+2. **커밋을 읽는다** — 범위는 기본 브랜치(`origin/develop`, 없으면 `origin/main`)에서 갈라진 뒤의 커밋이다
+   ```
+   git merge-base origin/develop '<브랜치>'
+   git log --reverse --format='%h %s%n%b' '<merge-base>..<브랜치>'
+   git diff --stat '<merge-base>..<브랜치>'
+   ```
+   - **커밋이 없으면 멈춘다** — 묶을 작업이 없다
+3. **본문을 쓴다** — 계약 1~4 그대로(prefix·라벨·제목·본문 템플릿). 출처는 2 에서 읽은 것뿐이다
+   - **무엇/왜는 커밋 제목과 본문의 `요약` 란에서 옮긴다** — 커밋에 없는 까닭을 지어내지 않는다. 까닭이 안 적힌 커밋뿐이면 `요약` 을 무엇만으로 쓴다
+   - **작업 항목은 커밋을 주제로 묶은 것이고 전부 `- [x]` 다** — 일은 끝났다. 커밋 하나하나를 항목으로 옮기지 않는다
+   - **완료 조건 섹션은 만들지 않는다** — 계획 단계에서 고르는 자리다(§10 완료 조건). 역작성은 그 자리를 건너뛴 작업이다
+   - 계약 10 진행 방향은 묻지 않는다 — 방향은 이미 커밋으로 정해졌다
+4. **바꿀 이름을 정한다** — `<prefix>/#<N>-<slug>`. prefix 는 3 의 제목 prefix, slug 는 제목을 의미 기반 영어 kebab-case(최대 5단어)로
+   옮긴 것 — 규칙은 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`(`squash` 로 끝내지 않는다). 번호는 생성 전이라 `#<새 번호>` 로 보인다
+5. **확인 한 번** — 계약 5 의 생성 확인과 같은 `AskUserQuestion` 에 바뀔 이름(`<브랜치>` → `<prefix>/#<새 번호>-<slug>`)을 함께 적는다
+   - 어디에 만들지는 계약 6 그대로 — `--local` 이면 로컬, 호스트가 판별되면 호스트. 부른 쪽(`wtflow:mr`)이 호스트·로컬을 골라 넘겼으면 그대로 쓴다
+   - 거절하면 아무것도 바꾸지 않고 멈춘다
+6. **이슈를 만든다** — 계약 6·7. **note 는 쓰지 않는다**(계약 8) — 착수 전에 정해 둔 계약이 없는 작업이다
+7. **이름을 바꾼다** — `wtflow-rename-work '<브랜치>' '<prefix>/#<N>-<slug>'`. 그 브랜치에 딸린 워크트리가 `.claude/worktrees/` 안이면 경로도 함께 옮긴다
+   - **종료 3 이면 이 세션이 그 워크트리 안이다** — `## 호스트로 전환` 5 와 같이 `ExitWorktree({ action: "keep" })` 로 나와 스크립트가 찍은
+     `git worktree move` 를 메인 체크아웃에서 돌리고 `EnterWorktree({ path: <새 경로> })` 로 다시 들어간다
+   - **이미 origin 에 올린 브랜치면 옛 이름이 원격에 남는다** — 지우지 않고 그 사실만 한 줄로 알린다. MR 은 새 이름으로 올라간다
+8. **출력** — `✓ 이슈 역작성: #<N> <제목>` + URL, 바꾼 이름 줄(스크립트 출력)
+   - **`wtflow:mr` 이 부른 역작성이면 다음 단계 줄을 빼고 끝낸다** — 그 스킬이 새 이름으로 MR 을 이어 올린다
+   - 사용자가 직접 불렀으면 다음 단계 한 줄 — `/wtflow:mr`
+
+- **실패하면 멈춘 자리부터 알린다** — 6 이 실패하면 아무것도 안 바뀌었다. 7 이 실패하면 이슈는 이미 있으므로
+  번호 `<N>` 과 남은 명령(`wtflow-rename-work …`)을 그대로 적는다. 이슈를 지우지 않는다
+- **plan 을 거치지 않으므로 담당자·시작일·mirror 는 없다** — 담당자는 호스트 MR 이 이슈에 엮이며 드러나고, 커밋 시각이 기간을 남긴다
+
 ## 결정·중단 트리거
 
 - 호스트 CLI 인증 실패 → 보고 후 중단. **다른 호스트의 CLI 로 재시도하지 않는다**
@@ -362,6 +410,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
   (번호를 준 건 그 이슈를 고치겠다는 뜻)
 - 재작성에서 현재 본문을 못 읽음 → 중단. 기억·대화 맥락으로 본문을 복원해 쓰지 않는다
   (`-d` 는 전체 치환이라 그 순간 원문이 사라진다)
+- `--from-commits` 대상이 이미 작업 브랜치 · 기본 브랜치 · 커밋 없음 → 이유를 알리고 중단(`## 커밋에서 역작성` 1·2)
 
 ## 짧은 변형
 
@@ -372,6 +421,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 - "note 빼고" / "이슈만" → 계약 8 생략
 - "이슈 본문 다시 써줘" / "이슈 갱신" / "이슈에 반영해줘" → `--rewrite <N>`
 - 재작성에서 "제목도 바꿔" → `-t "<새 제목>"` 함께 (안 주면 제목은 건드리지 않는다)
+- "지금까지 커밋으로 이슈 만들어줘" / "이 브랜치 이슈로 묶어줘" → `--from-commits`
 
 ## 비고
 
