@@ -87,6 +87,8 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
 4. **문서 경로 확정** — `~/.claude/notes/<group>/_milestone/open/<식별자>-<slug>.md`. 처음 쓸 때 `mkdir -p ~/.claude/notes/<group>/_milestone/open`
    (`<식별자>`: GitLab `iid` / GitHub `number` / Gitea `id`. `<slug>`: 제목을 의미 기반 영어
    kebab-case, 최대 5단어). 있으면 **갱신 모드** — Read 후 병합, 통째로 덮어쓰지 않는다.
+   **`open/` 에 없고 `_milestone/<식별자>-*.md` 에 있으면 예전 자리의 note 다** — 새로 만들지 않고 옮기는 명령을 안내하고 멈춘다
+   (`note-format.md` 의 `## 예전 자리의 마일스톤 note 옮기기`). `--close` 의 대상 찾기도 같다.
    **note 를 쓸 때마다 락을 잡고 다시 읽은 뒤 쓴다**(`note-lock.md`) — 다른 이슈 세션이 같은 note 를 고치고 있을 수 있다.
    **본문 규격은 `note-format.md` 의 `## 마일스톤 note 형식`, 무엇을 안 적는지는 같은 문서의
    `## 계약·설계 저장소이지 상태 저장소가 아니다`**
