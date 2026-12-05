@@ -207,7 +207,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   }
 }
 
-/** 기본 브랜치 이름 — 이 브랜치가 origin 보다 앞선 것은 `merge --local` 결과와 구별할 수 없어 세지 않는다 */
+/** 기본 브랜치 이름 — 이 브랜치가 origin 보다 앞선 것은 `merge --into develop` 결과와 구별할 수 없어 세지 않는다 */
 const DEFAULTS = new Set(['develop', 'main', 'master'])
 
 /**

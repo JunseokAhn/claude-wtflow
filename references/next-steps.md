@@ -15,13 +15,15 @@
   /wtflow:mr --clean -f         MR 을 올린 뒤 브랜치 정리(미병합본이 있어도 전부)
 
 MR 없이 끝내기:
-  /wtflow:merge --local         로컬 develop 에 합친 뒤 브랜치 정리
-  /wtflow:merge --local --close 로컬 develop 에 합치고 정리한 뒤 이슈 닫기
+  /wtflow:merge --into develop --clean          로컬 develop 에 합친 뒤 브랜치 정리
+  /wtflow:merge --into develop --clean --close  로컬 develop 에 합치고 정리한 뒤 이슈 닫기
 ```
+
+- **`develop` 자리는 실제 기본 브랜치 이름으로 채운다** — `develop` 이 없는 저장소면 `main`
 
 ## 공통 규칙
 
 - **`--close` 는 로컬 이슈에도 그대로 낸다** — 로컬 이슈는 `closed/` 로 옮겨 닫는다(`host-adapter.md` 의 `## 로컬 이슈`)
 - **안내만 한다** — 이 블록을 낸 스킬이 `/wtflow:mr`·`/wtflow:merge` 를 대신 부르지 않는다.
   `--push` 를 받았어도 같다. MR·머지는 사용자가 고른다
-- 정리 옵션(`--clean`·`--local`)까지 같이 적는다 — 빼면 사용자가 스킬 문서를 열어 찾아야 한다
+- 정리 옵션(`mr --clean`·`merge --clean`)까지 같이 적는다 — 빼면 사용자가 스킬 문서를 열어 찾아야 한다

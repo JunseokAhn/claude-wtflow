@@ -133,6 +133,6 @@ disable-model-invocation: true
 - 정리 후 남은 워크트리 목록은 `git worktree list` 로 확인한다
 - **이슈 note 를 지우는 조건** — 그 이슈의 브랜치(작업·mirror·스쿼시)가 하나도 안 남았을 때만. 미보존이라 건너뛴 브랜치가
   있으면 「이슈 note 남김」 으로 알리고 둔다. 경로의 `<group>/<repo>` 는 origin 주소에서 뽑으므로 origin 이 없으면 대상이 없다
-  - `merge --local`(`-M`)·`mr --clean` 도 이 스크립트로 정리하므로 같이 적용된다
+  - `merge --into develop --clean`(`-M`)·`mr --clean` 도 이 스크립트로 정리하므로 같이 적용된다
   - 마일스톤 note 와 로컬 이슈 파일(`.claude/issues/`)은 지우지 않는다 — 마일스톤 note 는 같은 마일스톤의 다른 이슈가
     아직 읽고, 로컬 이슈 파일은 닫을 때 `closed/` 로 옮겨 기록으로 남는다
