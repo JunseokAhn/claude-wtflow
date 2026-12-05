@@ -10,6 +10,9 @@
 #                스쿼시 브랜치를 남기지 않는 이유: accumulator 만 지우면 접기 전 원본 커밋이
 #                도달 불가능해진다(접힌 커밋은 트리만 같을 뿐 별개 오브젝트).
 #   워크트리   = .../.claude/worktrees/ 아래의 해당 워크트리
+#   이슈 note  = ~/.claude/notes/<group>/<repo>/issue-<N>.md (origin 주소로 경로를 만든다)
+#                그 이슈의 브랜치가 하나도 안 남았을 때만 지운다 — 미보존이라 건너뛴 브랜치가 있으면 남긴다.
+#                -m/-w 는 작업 브랜치가 남으므로 지우지 않는다. 내용은 이슈·MR·커밋에 남아 있다.
 #   안전장치   = develop/main 에 병합·포함된 브랜치만 삭제 (미병합은 -f/-M 필요).
 #                기본 브랜치(develop/main/master)는 인자로 명시해도 삭제하지 않는다.
 #                워크트리가 물고 있으면 삭제 직전 develop(없으면 main)으로 옮겨 체크아웃을 푼다.
@@ -748,6 +751,27 @@ del_wt=0; del_branch=0
 [ "$mode" != mirror ] && [ -n "$target_wt" ] && del_wt=1
 [ -n "$del_set" ] && del_branch=1
 
+# 이슈 note — wtflow:issue 가 착수 전 계약을 적어 두는 파일. 작업 브랜치를 지우면 읽을 스킬이 없어 함께 지운다.
+# 경로의 <group>/<repo> 는 origin 주소에서 뽑는다(wtflow:issue 가 만들 때와 같은 출처). origin 이 없으면 note 도 없다.
+#   https://host/a/b/repo.git · git@host:a/b/repo.git · ssh://git@host:22/a/b/repo.git → a/b/repo
+issue_note_path() {
+  local url path
+  url=$(git -C "$main_top" remote get-url origin 2>/dev/null) || return 1
+  url=${url%/}; url=${url%.git}
+  case "$url" in
+    *://*) path=${url#*://}; path=${path#*/} ;;   # 스킴 뒤 첫 / 까지(호스트·포트) 제거
+    *:*)   path=${url#*:} ;;                      # scp 꼴 user@host:path
+    *)     return 1 ;;
+  esac
+  case "$path" in */*) ;; *) return 1 ;; esac     # group 없이 repo 만이면 경로를 못 만든다
+  printf '%s/.claude/notes/%s/issue-%s.md' "$HOME" "$path" "$issue_num"
+}
+note_file=""
+if [ "$del_marker_eff" = 1 ] && [ -n "$issue_num" ]; then
+  note_file=$(issue_note_path) || note_file=""
+  [ -f "$note_file" ] || note_file=""
+fi
+
 if [ -n "$issue_num" ]; then
   note "대상 이슈: #${issue_num}  (작업 브랜치: ${target_branch:-없음 · 마커만})"
 else
@@ -763,6 +787,7 @@ if [ -n "$del_set" ]; then
 else
   note "  삭제 브랜치: (없음)"
 fi
+[ -z "$note_file" ] || note "  이슈 note  : $note_file (이 이슈의 브랜치가 다 지워지면 삭제)"
 if [ "$del_marker_eff" = 1 ]; then
   note "  삭제 근거  : develop/main 에 병합·포함된 것만 (미병합은 -f 또는 -M 필요)"
   note "  (보호) origin 은 건드리지 않음 — 로컬 분기·워크트리만"
@@ -1002,6 +1027,18 @@ if [ "$del_branch" = 1 ]; then
       note "✗ 브랜치 삭제 실패: $b — ${err}"
     fi
   done <<< "$del_set"
+fi
+
+# ── 이슈 note 삭제 — 그 이슈의 브랜치(작업·미러·스쿼시)가 하나도 안 남았을 때만 ──
+# 미보존·실패로 건너뛴 브랜치가 남았으면 작업이 끝나지 않은 것이라 note 를 남긴다.
+if [ -n "$note_file" ]; then
+  if git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads | grep -qE "/#${issue_num}-"; then
+    note "  이슈 note 남김: $note_file — 이 이슈의 브랜치가 남아 있습니다"
+  elif rm -f "$note_file"; then
+    note "✓ 이슈 note 삭제: $note_file"
+  else
+    rc=1; note "✗ 이슈 note 삭제 실패: $note_file"
+  fi
 fi
 
 # 현재 워크트리를 지웠다면 셸 cwd 가 사라진 상태 → 안내
