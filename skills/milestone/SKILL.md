@@ -1,7 +1,7 @@
 ---
 name: milestone
 description: 여러 이슈에 걸친 마일스톤 note 작성·갱신 + 이슈 분할 생성. 페이로드·타입·에러코드를 ~/.claude/notes 에 한 벌로 두고 각 이슈의 plan 이 그 경로를 조립해 읽는다. "마일스톤 계획/여러 이슈로 쪼개줘" 요청에.
-allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(ls *), Bash(mkdir *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill
+allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(ls *), Bash(mkdir *), Bash(mv *), Bash(pwd *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Write, Edit, Glob, Grep, AskUserQuestion, Skill
 ---
 
 # /wtflow:milestone — 마일스톤 계약 문서
@@ -18,6 +18,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
 
 `/wtflow:milestone [<제목 또는 식별자>] [-g <group>] [--new] [--no-issue] [--local]`
 `/wtflow:milestone --rewrite <식별자> ["<바꾸는 까닭>"]`
+`/wtflow:milestone --close [<식별자>]`
 
 - `<제목 또는 식별자>`: 대상 마일스톤. 미지정 시 활성 목록에서 `AskUserQuestion` 으로 선택
 - `-g <group>`: 그룹·조직 path. 미지정 시 remote 에서 추론 (`<org>/<repo>` → `<org>`)
@@ -30,12 +31,15 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
   - 「결정 바꿔」·「계약 바뀐 거 이슈에 반영해줘」 같은 자연어도 이 옵션으로 받는다
   - 구현 중 마일스톤 결정대로 짤 수 없어 멈춘 step 이 「계약을 바꾼다」 답을 받으면 이 옵션으로 부른다(`learning-direction.md` 의 `#### 마일스톤 계약 멈춤의 질문`)
   - 이슈가 아직 없는 마일스톤이면 전파할 곳이 없다 — 그 사실을 한 줄로 알리고 갱신 모드(계약 4)로 간다
+- `--close [<식별자>]`: **이슈가 전부 닫힌 마일스톤을 닫는다** — 호스트 마일스톤을 닫고 note 를 `closed/` 로 옮긴다(`## 마일스톤 닫기`).
+  식별자가 없으면 계약 2 의 열린 목록에서 고르게 한다. 「마일스톤 닫아줘」 같은 자연어도 이 옵션으로 받는다
 
 ## 파일 배치
 
 ```
 ~/.claude/notes/<group>/
   _milestone/<식별자>-<slug>.md   ← 이 스킬이 만든다. 여러 이슈·레포가 공유하는 단일 실체
+  _milestone/closed/<식별자>-<slug>.md  ← --close 가 옮긴다. 아무 스킬도 읽지 않는다
   <repo>/issue-<N>.md             ← wtflow:issue 계약 8 이 이슈당 1회 만든다
 ```
 
@@ -72,7 +76,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(git *), Bash(*/script
    | GitLab | `glab api --method POST "groups/<group>/milestones" -f title="<제목>" -f description="<한 줄>"` |
    | GitHub | `gh api --method POST repos/<owner>/<repo>/milestones -f title="<제목>" -f description="<한 줄>"` |
    | Gitea | `tea milestones create --title "<제목>" --description "<한 줄>"` |
-   | 로컬 | 호출 없음 — 계약 4 의 note 를 만드는 것이 생성이다. 번호는 `_milestone/L*-*.md` 의 최댓값 + 1 |
+   | 로컬 | 호출 없음 — 계약 4 의 note 를 만드는 것이 생성이다. 번호는 `_milestone/L*-*.md` 와 `_milestone/closed/L*-*.md` 를 함께 본 최댓값 + 1 — 닫힌 번호를 다시 쓰지 않는다 |
 
    - **로컬 마일스톤은 `--local` 이거나 remote 가 없을 때만 만든다** — 로컬 이슈와 같다(`host-adapter.md` 의 `## 로컬 이슈`).
      묶을 이슈가 전부 로컬 이슈여야 한다 — 호스트 이슈는 로컬 마일스톤에 배정할 칸이 없다
@@ -419,6 +423,41 @@ note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고�
    영향 이슈가 있으면 일괄 재작성(그 재작성이 영향 이슈의 세션에 알린다), 제목·분할 행이 바뀌었으면 착수 표를 다시 게시.
    **부른 이슈의 세션은 처음 재작성이 이미 알림 대상을 골랐다** — 자기 세션이면 빠진다(`contract-change-notice.md`)
 
+## 마일스톤 닫기 (`--close`)
+
+**이슈가 전부 닫힌 마일스톤을 닫고 그 note 를 `closed/` 로 옮긴다.** 이슈는 닫을 수 있어도 마일스톤을 닫는 길이 없으면
+끝난 마일스톤의 note 가 열린 것과 섞여 쌓인다. 이슈 하나를 정리할 때 note 를 지우면 남은 이슈의 plan 이 계약을 못 읽으므로
+마일스톤 단위로 닫는다.
+
+1. **대상을 정한다** — 식별자로 note 경로를 조립한다(계약 4). 식별자가 없으면 계약 2 의 열린 목록에서 고르게 한다
+   - 로컬 마일스톤(`L<M>`)이면 2 의 조회만 로컬로 하고 4 를 건너뛴다
+2. **열린 이슈를 조회한다** — `host-adapter.md` 의 `### 마일스톤 닫기 — 열린 이슈 조회 · 닫기`
+   - **조직 레벨이 없는 호스트는 note 머리 `repos:` 의 저장소마다** 조회한다 — note 가 없으면 지금 저장소만 본다
+   - **열린 이슈가 하나라도 있으면 그 목록(`#<N> <제목>` 한 줄씩)을 내고 멈춘다** — 호스트 마일스톤도 note 도 건드리지 않는다
+3. **확인 한 번** — `AskUserQuestion`. 질문에 닫을 마일스톤 제목 · 닫을 저장소 · note 가 옮겨질 경로를 적는다.
+   보기 `닫는다 (추천)` · `중단`. 마일스톤이 닫히면 팀원에게도 보이는 외부 반영이다(`## 결정·중단 트리거`)
+4. **호스트 마일스톤을 닫는다** — 같은 표의 `마일스톤 닫기` 칸. 조직 레벨이 없는 호스트는 `repos:` 의 저장소마다
+   - **닫기 전에 착수 표를 note 기준으로 한 번 게시한다**(`### 설명에 게시`) — 닫힌 마일스톤의 설명에 전부 완료인 표가 남는다.
+     게시가 실패해도 닫기는 그대로 간다
+   - **닫기가 하나라도 실패하면 5 로 가지 않는다** — note 를 먼저 옮기면 열린 마일스톤의 이슈가 계약을 못 읽는다.
+     닫은 저장소·실패한 저장소와 이유를 알린다
+5. **note 를 옮긴다** — 락 안에서(`note-lock.md`) `mkdir -p ~/.claude/notes/<group>/_milestone/closed` 뒤
+   `mv <note> ~/.claude/notes/<group>/_milestone/closed/`. 내용은 고치지 않는다 — 결정 기록·위험과 대응이 note 에만 있다
+   - **이 PC 에 note 가 없으면 건너뛴다** — 호스트 마일스톤만 닫고 그 사실을 한 줄로 알린다. 팀원 PC 가 흔하다
+   - 락은 옮기기 전 경로로 잡고 같은 경로로 푼다
+6. **출력**
+
+   ```
+   ✓ 마일스톤 닫기: <제목>
+     <마일스톤 URL>                                  ← 저장소마다 한 줄
+   ✓ note 이동: ~/.claude/notes/<group>/_milestone/closed/<식별자>-<slug>.md   ← 옮긴 경우만
+   ```
+
+- **닫힌 note 는 아무 스킬도 읽지 않는다** — `wtflow:plan` 계약 6b 와 착수 표 행 갱신은 `_milestone/<식별자>-*.md` 만 본다.
+  닫힌 마일스톤에 배정된 이슈는 마일스톤 note 가 없는 이슈와 같이 간다
+- **다시 열기는 두지 않는다** — 필요하면 호스트에서 마일스톤을 열고 note 를 `closed/` 밖으로 손으로 옮긴다
+- **이 스킬만 마일스톤을 닫는다** — `wtflow:merge --close` 가 마지막 열린 이슈를 닫으면 이 명령을 안내만 한다
+
 ## 되묻기
 
 전부 `AskUserQuestion` 으로 한다(산문 나열 금지). 첫 보기에 `(추천)`, 백지로 묻지 말고 **초안을
@@ -438,8 +477,10 @@ note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고�
   만들고 `repos:` 로 묶겠다고 알린 뒤 진행. 조직 레벨 마일스톤을 만들 방법을 찾지 않는다
 - `include_parent_milestones=true` 없이 조회해 빈 목록을 얻고 "마일스톤 없음" 단정 → **금지**. 재조회
 - 계약 핵심(페이로드·에러코드)이 대화에 근거 없음 → `(미정)` 후 1회 되묻기. 지어내지 말 것
-- 마일스톤 생성·이슈 생성·배정은 외부 반영 → 각각 승인 후에만. 이슈 생성은 묶음 한 번의 승인이 이슈 전부를 덮는다(계약 8a). 착수 표 게시는 예외로 묻지 않는다(`### 설명에 게시`)
+- 마일스톤 생성·이슈 생성·배정·닫기는 외부 반영 → 각각 승인 후에만. 이슈 생성은 묶음 한 번의 승인이 이슈 전부를 덮는다(계약 8a). 착수 표 게시는 예외로 묻지 않는다(`### 설명에 게시`)
 - 기존 문서 병합이 모호 → 덮어쓰지 말고 확인
+- `--close` 인데 열린 이슈가 남음 → 목록을 내고 중단. 이슈를 대신 닫지 않는다
+- `--close` 의 호스트 닫기 실패 → note 를 옮기지 않고 중단·보고
 - 이슈 분할이 2개 이하 → 마일스톤 문서가 과함. `/wtflow:issue` 단독을 권하고 진행 여부 확인
 
 ## 짧은 변형
@@ -450,6 +491,7 @@ note 를 원본으로 맞추고 사본(다른 이슈·착수 표)을 따라 고�
 - "결정 바꿔" / "계약 바뀐 거 이슈에 반영해줘" → `--rewrite <식별자>` (`## 계약 변경 전파`)
 - "이슈 더 붙여" → 5로 기존분 파악 후 7~8만
 - "진행 순서 보여줘" / "어디까지 왔어" → 4 로 note 를 읽고 착수 표(`## 착수 표`)만 내고 게시한다 — 설명을 최신으로 다시 맞추는 경로다
+- "마일스톤 닫아줘" / "끝난 마일스톤 정리" → `--close <식별자>` (`## 마일스톤 닫기`)
 - "내가 직접 쓸게" → 되묻기 중단, 뼈대까지만 만들고 경로 출력 후 멈춤
 
 ## 비고
