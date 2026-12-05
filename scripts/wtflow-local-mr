@@ -5,6 +5,7 @@
 #   wtflow-local-mr new  <L<N>> -t <제목> -F <본문 파일|-> -s <소스 브랜치> -b <타깃 브랜치>   → 만든 파일 경로 한 줄
 #   wtflow-local-mr view <L<N>> [--body|--title|--state|--path]                              → 기본은 파일 전체
 #   wtflow-local-mr edit <L<N>> -F <본문 파일|-> [-t <새 제목>]                               ← 본문 차단 훅 대상
+#   wtflow-local-mr close <L<N>>                                                             → closed/ 로 이동 · 없으면 아무것도 안 함
 #
 # 번호는 로컬 이슈 번호를 그대로 쓴다 — 로컬 MR 은 그 이슈 작업 하나에 하나다. 그 로컬 이슈가 없으면 실패한다.
 #
@@ -33,7 +34,7 @@
 set -uo pipefail
 
 die()   { printf 'wtflow-local-mr: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '3,7p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
   || die "git 저장소 안에서 실행하세요."
@@ -156,6 +157,16 @@ case $cmd in
     if [ -n "$bodyf" ]; then body=$(read_body_arg "$bodyf") || exit 1; else body=$(body_of "$f"); body=${body#$'\n'}; fi
     tmp="$f.tmp.$$"
     { printf '%s\n\n' "$head_part"; printf '%s\n' "$body"; } > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; die "$f 를 쓰지 못했습니다."; }
+    ;;
+
+  close)
+    # merge --local 이 작업을 합친 뒤 부른다. 로컬 MR 없이 합치는 작업도 흔해서 없으면 조용히 끝낸다
+    [ $# -ge 1 ] || usage
+    n=$(num_of "$1") || exit 1
+    [ -f "$closed/L$n.md" ] && { echo "로컬 MR L$n 은 이미 닫혀 있습니다."; exit 0; }
+    [ -f "$dir/L$n.md" ] || exit 0
+    mv "$dir/L$n.md" "$closed/L$n.md" || die "로컬 MR L$n 을 닫지 못했습니다."
+    printf '%s\n' "$closed/L$n.md"
     ;;
 
   -h|--help) usage ;;
