@@ -86,17 +86,28 @@ async function stepCommits($: EngineInterface, name: string, tip: string, others
   const seen = new Set((logged ?? '').split('\n').filter(Boolean))
   if (seen.size > 0) return seen.size
 
-  return countFromBound($, tip, others)
+  return countFromBound($, name, tip, others)
+}
+
+/**
+ * 기준점 후보 — 선행 브랜치에서 분기한 작업(#109)이면 그 브랜치를 앞에 더한다.
+ * 선행이 안 들어간 동안 기본 브랜치와 갈라진 곳은 선행 커밋까지 세게 된다. 가장 가까운 것을 쓰므로 더하기만 하면 된다
+ */
+async function basesOf($: EngineInterface, mirror: string): Promise<string[]> {
+  const accumulator = mirror.replace(MIRROR, '')
+  const pred = await git($, ['config', '--get', `branch.${accumulator}.wtflowBase`])
+
+  return pred ? [pred, ...BASES] : BASES
 }
 
 /** reflog 가 없을 때 — 바로 앞 경계(다른 mirror tip 또는 기준 브랜치와 갈라진 곳)부터 이 mirror tip 까지 */
-async function countFromBound($: EngineInterface, tip: string, others: string[]): Promise<number> {
+async function countFromBound($: EngineInterface, name: string, tip: string, others: string[]): Promise<number> {
   const bounds: string[] = []
 
   for (const other of others) {
     if (other !== tip && (await gitOk($, ['merge-base', '--is-ancestor', other, tip]))) bounds.push(other)
   }
-  for (const base of BASES) {
+  for (const base of await basesOf($, name)) {
     const found = await git($, ['merge-base', tip, base])
     if (found !== null) bounds.push(found)
   }
