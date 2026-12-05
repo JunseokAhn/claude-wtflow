@@ -7,10 +7,11 @@
 # 디렉토리 이동 훅(CwdChanged)은 받지 않아서, /wtflow:plan 이 워크트리로 들어간 **다음 입력부터** 붙는다.
 #
 # 이름 꼴
-#   이슈 작업   <prefix>/#<N>-<slug>  →  #<N>-<짧은 이름>    (로컬 이슈 #L<N> 도 같은 꼴)
+#   이슈 작업   <prefix>/#<N>         →  #<N>-<짧은 이름>    (로컬 이슈 #L<N> 도 같은 꼴)
+#               예전 꼴 <prefix>/#<N>-<slug> 도 같다
 #   예전 이슈 없는 작업 <prefix>/+<slug> →  +<짧은 이름>   (이전할 때까지만 — 새로 생기지 않는다)
 #   <짧은 이름> 은 /wtflow:plan 이 브랜치 메모 `branch.<accumulator>.wtflowTitle` 에 적어 둔 한글 이름.
-#   없으면(이 기능 전에 만든 브랜치 등) slug 를 그대로 쓴다.
+#   없으면(이 기능 전에 만든 브랜치 등) slug 를, slug 도 없으면 prefix 를 쓴다(#83-feat).
 #   전용 칸을 쓰는 이유 — 표준 칸 `description` 은 format-patch·request-pull 도 읽어 이미 쓰는 사람과 겹친다.
 #
 # 덮어쓰는 이름은 둘뿐이다 — 비어 있거나, 위 꼴(`#<숫자>-` · `+`)로 시작하는 것.
@@ -57,10 +58,11 @@ rest=${branch#*/}                          # prefix/ 를 뗀 나머지
 [ "$rest" != "$branch" ] || exit 0         # prefix 없는 브랜치(main·develop 등)
 
 case "$rest" in
-  \#[0-9]*-?*|\#L[0-9]*-?*)                 # 호스트 이슈 #<N> · 로컬 이슈 #L<N>
+  \#[0-9]*|\#L[0-9]*)                       # 호스트 이슈 #<N> · 로컬 이슈 #L<N> — slug 는 없을 수 있다
     num=${rest#\#}; num=${num%%-*}
-    case "${num#L}" in *[!0-9]*|'') exit 0 ;; esac
-    slug=${rest#\#"$num"-}
+    case "${num#L}" in *[!0-9]*|'') exit 0 ;; esac   # #83abc 처럼 번호 뒤가 `-` 가 아니면 작업 브랜치 아님
+    slug=''
+    [ "$rest" = "#$num" ] || slug=${rest#\#"$num"-}
     head="#${num}-"
     ;;
   +?*)
@@ -72,6 +74,9 @@ esac
 
 short=$(git config --get "branch.${branch}.wtflowTitle" 2>/dev/null | head -n 1)
 [ -n "$short" ] || short=$slug
+# slug 도 없으면(`feat/#83`) prefix 를 쓴다 — `#83` 만 붙이면 아래 덮어쓰기 판정(`#<숫자>-`)과
+# 세션을 이름으로 고르는 이슈 변경 알림·note 잠금이 그 이름을 이 훅이 붙인 것으로 못 알아본다
+[ -n "$short" ] || short=${branch%%/*}
 title="${head}${short}"
 
 # 이 워크트리에 들어온 세션인가 — `cd` 로 들르기만 한 세션이면 이름을 붙이지 않는다

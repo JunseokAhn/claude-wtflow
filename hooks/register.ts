@@ -27,6 +27,12 @@ const BASES = ['origin/develop', 'develop', 'origin/main', 'main']
 
 const MIRROR = /-(\d{3})$/
 
+/**
+ * 작업 브랜치(accumulator) — `<prefix>/#<N>` 또는 예전 꼴 `<prefix>/#<N>-<slug>`(N 은 `94` · `L3`).
+ * 번호 뒤는 끝이거나 `-` 여야 한다 — 막지 않으면 `#83` 작업이 `#830` 브랜치를 제 것으로 읽는다(#83)
+ */
+const WORK = /^[^/]+\/#(L?\d+)(?:-.+)?$/
+
 /** 칸 구분 — 마일스톤 › 이슈 › Step › Task 로 좁혀 들어가는 경로로 읽히게 */
 const SEP = ' › '
 
@@ -146,11 +152,12 @@ async function mirrorsOf($: EngineInterface, accumulator: string): Promise<Mirro
   return (listed ?? '')
     .split('\n')
     .map(row => row.split(' '))
-    .filter(([name]) => name !== undefined && name.startsWith(`${accumulator}-`) && MIRROR.test(name))
+    // 꼬리가 정확히 `-NNN` 인 것만 — slug 없는 `feat/#83` 의 글롭은 예전 꼴 `feat/#83-<slug>-001` 도 받는다
+    .filter(([name]) => name !== undefined && /^-\d{3}$/.test(name.slice(accumulator.length)))
     .map(([name, tip]) => ({ name: name ?? '', step: Number(MIRROR.exec(name ?? '')?.[1]), tip: tip ?? '' }))
 }
 
-/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>`)가 아니면 그 밖의 표시(outside) */
+/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>` · `#L<N>`)가 아니면 그 밖의 표시(outside) */
 async function compute($: EngineInterface): Promise<Progress | null> {
   const work = await workBranch($)
   if (work === null) return outside($)
@@ -211,7 +218,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
 const DEFAULTS = new Set(['develop', 'main', 'master'])
 
 /**
- * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>-` · `/#L<N>-`, 예전 `/+<slug>`)가 아닌 곳에서
+ * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>` · `/#L<N>`, 예전 `/+<slug>`)가 아닌 곳에서
  *   ① 추적 파일에 커밋 안 한 변경이 있거나
  *   ② 기본 브랜치도 작업 브랜치도 아닌 브랜치가 기본 브랜치보다 앞선 커밋을 가졌으면 참.
  * git 저장소가 아니거나 HEAD 가 브랜치에 없으면(detached) 거짓 — 판정 못 하면 제안을 건드리지 않는다.
@@ -221,7 +228,7 @@ async function issueLessChange($: EngineInterface): Promise<boolean> {
   if (head === null) return false
 
   const accumulator = head.replace(/-(\d{3}|squash)$/, '')
-  if (/^[^/]+\/(#L?\d+-|\+)./.test(accumulator)) return false
+  if (WORK.test(accumulator) || /^[^/]+\/\+./.test(accumulator)) return false
 
   const dirty = await git($, ['status', '--porcelain', '--untracked-files=no'])
   if (dirty !== null && dirty !== '') return true
@@ -241,7 +248,7 @@ async function workBranch($: EngineInterface): Promise<{ accumulator: string; is
   if (head === null) return null
 
   const accumulator = head.replace(/-(\d{3}|squash)$/, '')
-  const issue = /^[^/]+\/#(L?\d+)-./.exec(accumulator)?.[1]
+  const issue = WORK.exec(accumulator)?.[1]
 
   return issue === undefined ? null : { accumulator, issue }
 }

@@ -12,7 +12,7 @@
 #   WTFLOW_ISSUELESS_MR=1   이슈 없이 올리기로 사용자가 정한 MR 생성. 바로 뒤 명령 하나에만 붙는다
 #
 # 이슈 연결 판정 — 소스 브랜치(-H/--head · -s/--source-branch, 없으면 지금 브랜치)에서
-#   -NNN·-squash 를 뗀 이름에 /#<N>- 또는 /#L<N>- 가 있으면 연결됨
+#   -NNN·-squash 를 뗀 이름이 <prefix>/#<N> · <prefix>/#L<N> (뒤에 -<slug> 가 붙은 예전 꼴 포함)이면 연결됨
 #   develop·main·master 는 릴리스 MR 이라 통과
 #
 # 소스 브랜치를 알 수 없으면(detached HEAD 등) 막는다 — 모르는 브랜치를 이슈가 있다고 볼 근거가 없다.
@@ -51,7 +51,7 @@ linked() {
   local acc
   acc=$(printf '%s' "$1" | sed -E 's/-([0-9]{3}|squash)$//')
   case "$acc" in develop|main|master) return 0 ;; esac
-  printf '%s' "$acc" | grep -Eq '^[^/]+/#L?[0-9]+-.'
+  printf '%s' "$acc" | grep -Eq '^[^/]+/#L?[0-9]+(-.+)?$'
 }
 
 blocked=''
