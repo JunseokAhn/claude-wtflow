@@ -19,8 +19,8 @@ disable-model-invocation: true
 | | 호스트 이슈 | 로컬 이슈 |
 |---|---|---|
 | 트리거 | `/wtflow:plan 42` | `/wtflow:plan L3` |
-| accumulator (=워크트리 브랜치) | `<prefix>/#42-<slug>` | `<prefix>/#L3-<slug>` |
-| 워크트리 경로 | `.claude/worktrees/42-<slug>` | `.claude/worktrees/L3-<slug>` |
+| accumulator (=워크트리 브랜치) | `<prefix>/#42` | `<prefix>/#L3` |
+| 워크트리 경로 | `.claude/worktrees/42` | `.claude/worktrees/L3` |
 | **작업 항목 (진실원)** | 호스트 이슈 본문 체크리스트 | `.claude/issues/L3.md` 체크리스트 |
 
 - **accumulator 이름이 유일한 입력이다.** `/#` 뒤 번호가 이슈를 정하고, 어디서 읽는지는 번호 꼴이 정한다
@@ -75,10 +75,10 @@ disable-model-invocation: true
 
 3. **이름 안 제시 + 사용자 확인 한 번** — accumulator 이름은 위 `## 작업 문서` 표 그대로.
    - **여기가 이 브랜치의 유일한 소유 지점이다** — 이름 유도도 생성도 전부 이 스킬이 한다.
-     wtflow:issue 는 이름을 정하지 않는다(정해도 넘길 채널이 없어 slug 만 어긋난다)
+     wtflow:issue 는 이름을 정하지 않는다(정해도 넘길 채널이 없어 두 스킬의 이름이 어긋난다)
    - `#` 때문에 브랜치명은 **항상 따옴표로 감싼다**
-   - `worktree/` prefix 금지 · 경로에 `#` 금지 · slug 끝 `squash` 금지는 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`
-   - slug 는 이슈 제목을 의미 기반 영어 kebab-case 로 옮긴 것(최대 5단어)
+   - `worktree/` prefix 금지 · 경로에 `#` 금지 · **slug 를 붙이지 않는다**는 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`.
+     작업 이름은 아래 세션 이름(짧은 이름)이 보인다
    - **세션 이름도 같은 확인에 담는다** — `#<N>-<짧은 이름>`(로컬 이슈는 `#L<N>-<짧은 이름>`). 짧은 이름은
      이슈 제목의 핵심을 **응답 언어의 명사구**로 줄인 것 — 공백 포함 20자 이내,
      prefix·이슈 번호는 뺀다(예 `#63-세션 이름 자동 지정`). 질문을 따로 내지 않는다 — 멈춤이 둘이 된다
@@ -90,10 +90,12 @@ disable-model-invocation: true
    - `git fetch origin <base>` 후 `git worktree add <경로> -b "<accumulator>" origin/<base>`
      — 브랜치 생성과 워크트리 부착을 한 번에. **accumulator 이름을 반드시 명시**해야 mirror 가 붙는다
    - **같은 이름 브랜치가 이미 있으면 재사용이 기본** — 사용자가 미리 만들어 둔 마커일 가능성이 높다.
+     **같은 이슈의 예전 꼴 accumulator(`<prefix>/#<N>-<slug>`)가 있어도 그것을 재사용한다** — 새 꼴로 또 만들면 한 이슈에 작업이 둘 생긴다.
+     찾는 법은 `git branch --list '*/#<N>' '*/#<N>-*'` 중 `-NNN`·`-squash` 로 끝나지 않는 것
      `-b` 없이 `git worktree add <경로> "<accumulator>"` 로 붙이고 tip·base 대비 ahead/behind 를 보고.
      **되묻는 건 그 브랜치가 이미 다른 워크트리에 물려 있을 때뿐**
    - **짧은 이름을 브랜치 메모에 적는다** — `git config "branch.<accumulator>.wtflowTitle" "<짧은 이름>"`.
-     세션 이름 훅(`hooks/name-session.sh`)이 입력마다 이 칸을 읽는다. 없으면 훅은 slug 로 붙인다
+     세션 이름 훅(`hooks/name-session.sh`)이 입력마다 이 칸을 읽는다. 없으면 훅은 slug 로, slug 도 없으면 prefix 로 붙인다(`#83-feat`)
      - 재사용한 브랜치에 이미 값이 있으면 **계약 3 에서 바꾸기로 했을 때만** 덮어쓴다
      - 표준 칸 `description` 을 쓰지 않는다 — format-patch·request-pull 도 읽는 칸이라 이미 쓰는 사람과 겹친다
      - 정리할 것이 따로 없다 — `git branch -m` 이면 따라가고 `-D`(`wtflow-clean`)면 같이 지워진다

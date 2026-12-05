@@ -108,18 +108,26 @@ This session is isolated in the worktree <경로>, but this command is too compl
 
 | 종류 | 이름 | 누가 만드나 |
 |------|------|-------------|
-| **워크트리 브랜치** (= accumulator = 작업 마커) | `<prefix>/#<N>-<slug>` | 자동 (plan) |
-| **mirror 분기** (Step별) | `<prefix>/#<N>-<slug>-<NNN>` | 자동 (step) |
-| **스쿼시 브랜치** (accumulator 당 하나) | `<prefix>/#<N>-<slug>-squash` | 자동 (squash) |
+| **워크트리 브랜치** (= accumulator = 작업 마커) | `<prefix>/#<N>` | 자동 (plan) |
+| **mirror 분기** (Step별) | `<prefix>/#<N>-<NNN>` | 자동 (step) |
+| **스쿼시 브랜치** (accumulator 당 하나) | `<prefix>/#<N>-squash` | 자동 (squash) |
+
+**이름에 slug 를 넣지 않는다(#83)** — 이슈 번호가 이미 작업을 가리킨다. slug 를 붙이면 mirror·스쿼시가
+그 뒤에 또 꼬리를 달아 이름이 길어졌다(`feat/#75-deploy-unit-partial-merge-002`). 작업 이름은 세션 이름이 보인다 —
+plan 이 브랜치 메모 `wtflowTitle` 에 적은 짧은 이름이다.
+
+**예전 꼴 `<prefix>/#<N>-<slug>` 도 그대로 읽는다** — 이 규칙 전에 만든 작업이다. 이름을 바꾸지 않는다.
+mirror·스쿼시도 그 이름 뒤에 붙인다(`<prefix>/#<N>-<slug>-<NNN>`). 새로 만드는 이름만 slug 없는 꼴이다.
 
 **모든 작업에 이슈가 있다** — 호스트 이슈든 로컬 이슈든. 이슈를 안 쓰는 저장소도 로컬 이슈(`L<N>`)로
 같은 흐름(체크박스·완료 조건·재플랜)을 탄다(`host-adapter.md` 의 `## 로컬 이슈`).
 
 **이슈 번호 `<N>` 은 둘 중 하나다** — 호스트 이슈는 정수(`42`), 로컬 이슈는 `L<정수>`(`L3`).
-브랜치 `feat/#L3-dark-mode`, mirror `feat/#L3-dark-mode-001`, 워크트리 경로 `.claude/worktrees/L3-dark-mode`.
+브랜치 `feat/#L3`, mirror `feat/#L3-001`, 워크트리 경로 `.claude/worktrees/L3`.
 
 - **이슈를 어디서 읽고 쓰는지는 번호가 정한다** — `L` 이면 로컬 이슈, 정수면 호스트(`host-adapter.md` 의 `## 판별은 번호 → remote 주소 순서로`)
-- **`42` 와 `L42` 는 다른 이슈다** — 번호를 찾는 패턴은 `/#<N>-` 를 통째로 맞춘다(`/#42-` 는 `/#L42-` 에 안 걸린다)
+- **번호를 찾는 패턴은 번호 뒤를 끝 또는 `-` 로 막는다** — `/#<N>(-|$)`. 안 막으면 `/#83` 이 `/#830` 에 걸려
+  다른 이슈의 브랜치를 제 것으로 읽는다. `42` 와 `L42` 는 다른 이슈다 — `/#42` 는 `/#L42` 에 안 걸린다
 - 번호를 인자로 받는 명령은 `L<N>` 도 받는다 — `/wtflow:plan L3` · `wtflow-clean L3`. 앞의 `#` 는 붙여도 된다
 
 **접기 전 커밋을 위한 별도 ref 는 두지 않는다.** 스쿼시는 accumulator 를 안 건드리므로
@@ -135,7 +143,7 @@ This session is isolated in the worktree <경로>, but this command is too compl
   워크트리에 체크아웃돼 있으니 커밋마다 자동 전진한다. 사용자가 미리 같은 이름으로 만들어 뒀으면
   새로 만들지 말고 **그대로 붙여 이어받는다**
 - **mirror base = 워크트리 브랜치 이름 그대로.** 뒤에 `-<NNN>` 만 붙인다. 워크트리 밖에서 추론해야
-  하면 기존 mirror(`git branch --list '*/#<N>-<slug>-[0-9][0-9][0-9]'`)에서 `-<NNN>` 을 떼면 된다
+  하면 기존 mirror(`git branch --list '*/#<N>-[0-9][0-9][0-9]' '*/#<N>-*-[0-9][0-9][0-9]'`)에서 `-<NNN>` 을 떼면 된다
 - `<NNN>` 은 3자리 zero-padding(`-001`) — `wtflow-clean`·`wtflow-mirror-state` 가 이 형태로 매칭한다.
   따라서 **accumulator 탐지 = `*/#*` 중 `-[0-9][0-9][0-9]` 로도 `-squash` 로도 끝나지 않는 것** 중 HEAD 와 ancestry 를 공유하는 것
   ```
@@ -143,14 +151,12 @@ This session is isolated in the worktree <경로>, but this command is too compl
   ```
   - **`*/+*` 브랜치를 만나면 멈추고 이전을 안내한다** — 예전 이슈 없는 작업이다(`### 예전 +slug 작업 옮기기`)
 - **스쿼시 브랜치 base = 워크트리 브랜치 이름 그대로.** mirror 와 같은 자리에 `-squash` 를 붙인다 —
-  이름만 보고 어느 accumulator 것인지 읽히고, 이슈번호 역추적(`/#<N>-`)에 그대로 걸린다
+  이름만 보고 어느 accumulator 것인지 읽히고, 이슈번호 역추적(`/#<N>(-|$)`)에 그대로 걸린다
 - ⚠️ **accumulator 당 스쿼시 브랜치는 하나다.** 탐지가 `-squash` 로 **끝나는지**를 보므로
   `-squash-2` 같은 둘째 이름을 만들면 그 브랜치가 accumulator 로 세어진다. 다시 접을 때는
   같은 이름을 덮어쓴다 — 접기 전 커밋은 accumulator 에 남아 있다
-- ⚠️ **slug 를 `squash` 로 끝내지 않는다.** 같은 이유로 `feat/#50-commit-squash` 는 accumulator 인데도
-  탐지에서 빠진다. 제목에서 뽑은 slug 가 그 꼴이면 plan 이 한 단어를 더해 피한다
-  (`commit-squash-skill`)
-- 워크트리 **경로**는 `.claude/worktrees/<N>-<slug>` — `#` 를 넣지 않는다.
+  - 예전 꼴에서는 slug 가 `squash` 로 끝난 accumulator(`feat/#50-commit-squash`)가 같은 이유로 탐지에서 빠진다
+- 워크트리 **경로**는 `.claude/worktrees/<N>`(예전 꼴이면 `<N>-<slug>`) — `#` 를 넣지 않는다.
   브랜치명과 달리 경로는 셸에서 `#` 가 주석 시작이라, 따옴표가 빠지는 순간 조용히 잘린다
 
 ### 예전 +slug 작업 옮기기
@@ -162,7 +168,7 @@ This session is isolated in the worktree <경로>, but this command is too compl
    이미 커밋된 Step(mirror 가 있는 번호)은 `- [x]` 로 적는다
 2. 워크트리 **밖**(메인 체크아웃)에서 이름을 바꾼다 — accumulator·mirror·스쿼시·워크트리 경로를 한 번에:
    ```
-   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-rename-work '<prefix>/+<slug>' '<prefix>/#<N>-<slug>'
+   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-rename-work '<prefix>/+<slug>' '<prefix>/#<N>'
    ```
    워크트리 안에서 부르면 브랜치만 바꾸고 경로는 밖에서 옮길 명령을 찍는다(종료 3)
 3. `/wtflow:plan <N>` — 새 경로의 워크트리로 들어가 재플랜한다(진행 이력이 있어 `plan-replan.md` 로 간다)
@@ -172,11 +178,11 @@ This session is isolated in the worktree <경로>, but this command is too compl
 
 ## 워크트리 진입은 wtflow:plan 경유
 
-- 이슈 작업이면 `/wtflow:plan <N>` — `<prefix>/#<N>-<slug>` 브랜치를 붙인 워크트리를 만들고
+- 이슈 작업이면 `/wtflow:plan <N>` — `<prefix>/#<N>` 브랜치를 붙인 워크트리를 만들고
   `EnterWorktree` 로 현재 세션을 인플레이스 이동시킨다 (새 세션 spawn 아님)
 - **이슈가 아직 없으면 `/wtflow:plan "<작업 설명>"`** — `/wtflow:issue` 로 이슈(호스트 또는 로컬)부터 만든 뒤
   그 번호로 위와 같이 진입한다
 - **`claude --worktree` 금지** — 브랜치명을 제멋대로 지어서 컨벤션이 깨지고
   mirror 분기가 붙을 곳을 잃는다
 - 부득이하게 `EnterWorktree` 를 직접 쓸 땐: `base_ref` 를 기본 브랜치(`develop`, 없으면 `main`)로
-  명시 + `<prefix>/#<N>-<slug>` 를 `git worktree add <브랜치>` 로 먼저 붙인 뒤 그 경로로 진입
+  명시 + `<prefix>/#<N>` 를 `git worktree add <브랜치>` 로 먼저 붙인 뒤 그 경로로 진입
