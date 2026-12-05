@@ -96,7 +96,7 @@ num_arg() {
 # 실제로 인자 없이 부른 호출이 develop 을 삭제 대상으로 잡은 적이 있고, 막아준 것은 git 의
 # "체크아웃된 브랜치는 못 지운다" 뿐이었다. 체크아웃돼 있지 않았으면 지워졌다.
 #
-# master 는 이 스크립트의 다른 곳(resolve_merge_target)이 쓰지 않지만 여기엔 넣는다 —
+# master 는 머지 대상을 고르는 wtflow-merge-into 가 쓰지 않지만 여기엔 넣는다 —
 # 베이스를 고르는 자리가 아니라 막는 자리라, 넓게 막는 쪽의 대가가 없다.
 is_default_branch() {
   case "$1" in
@@ -165,6 +165,8 @@ step_n=""        # --step N — 작업 항목 N 까지만 머지(부분 머지),
 assume_yes=0
 dry=0
 self="$0"        # 대상마다 다시 부를 자기 경로
+# 머지는 옆의 wtflow-merge-into 가 한다. 셸이 워크트리를 떠나기 전에 실제 경로로 고정한다.
+merge_into="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)/wtflow-merge-into"
 except=0         # 1 이면 위치 인자가 "남길 작업" — 나머지 전부가 대상
 merged=0         # 1 이면 대상 없이 develop/main 에 들어간 작업 전부가 대상
 del_marker=1     # 워크트리 브랜치(= 마커)까지 삭제. -m/-w 전용 모드에서는 적용 안 됨
@@ -406,73 +408,32 @@ wt_lines() {
 main_top=$(wt_lines | head -n1 | cut -f1)
 [ -n "$main_top" ] || main_top="$current_top"
 
-# --merge 대상(develop, 없으면 main) ref 와 그 워크트리를 전역(merge_ref/merge_wt/merge_block)에 채운다.
-# merge_block 비어있으면 머지 가능, 차있으면 그 사유로 불가.
-resolve_merge_target() {
-  merge_ref=""; merge_wt=""; merge_block=""; merge_tmp=0
-  local d
-  for d in develop main; do
-    if git -C "$main_top" rev-parse --verify -q "refs/heads/$d" >/dev/null 2>&1; then merge_ref="$d"; break; fi
-  done
-  if [ -z "$merge_ref" ]; then merge_block="develop/main 브랜치를 찾지 못했습니다"; return; fi
-  merge_wt=$(wt_lines | awk -F'\t' -v d="$merge_ref" '$2==d {print $1; exit}')
-  if [ -z "$merge_wt" ]; then
-    # 어디에도 체크아웃돼 있지 않으면 머지할 때만 임시 워크트리를 만든다(merge_open_tmp).
-    # 메인 체크아웃을 바꾸지 않으려는 것 — 사용자가 직접 checkout 할 일이 없어진다.
-    merge_tmp=1
-  # 추적 파일의 변경만 막는다. untracked 는 머지와 무관하고, 머지가 그 파일을 덮어써야 하면
-  # git merge 가 스스로 거부한다(아래 실패 경로에서 원문을 보여준다).
-  elif [ -n "$(git -C "$merge_wt" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
-    merge_block="$merge_ref 워크트리($merge_wt)에 커밋되지 않은 추적 파일 변경이 있습니다"
-  fi
+# --merge 의 판정·머지는 wtflow-merge-into 가 한다. 원본·대상을 받는 머지라 정리 없이도 쓰인다.
+# merge_check <원본> [--no-sync]: 머지하지 않고 판정만 해 merge_ref·merge_tmp·merge_sync·merge_sync_n 을 채운다.
+#   막히면 merge_block 에 사유를 채운다 — 비어 있으면 머지 가능.
+merge_ref=""; merge_tmp=0; merge_sync=""; merge_sync_n=0; merge_block=""
+merge_check() {
+  local out line rc
+  out=$("$merge_into" --check "${@:2}" "$1" 2>/dev/null); rc=$?
+  while IFS= read -r line; do
+    case "$line" in
+      target=*) merge_ref=${line#target=} ;;
+      where=*)  [ "${line#where=}" = tmp ] && merge_tmp=1 || merge_tmp=0 ;;
+      sync=*)   merge_sync=${line#sync=}; [ "$merge_sync" = nosync ] && merge_sync="" ;;
+      sync_n=*) merge_sync_n=${line#sync_n=} ;;
+      block=*)  merge_block=${line#block=} ;;
+    esac
+  done <<< "$out"
+  [ "$rc" = 0 ] || [ -n "$merge_block" ] || merge_block="wtflow-merge-into 판정 실패 (종료 $rc)"
 }
-
-# --merge 대상을 origin 과 비교해 merge_sync(same|ahead|behind)·merge_sync_n 을 채운다.
-# 갈라졌거나 fetch 가 실패하면 merge_block 을 채운다 — 낡았을 수 있는 로컬을 그대로 머지하지 않는다.
-# 로컬만 앞선 것은 정상이다: 이 머지는 push 하지 않으므로 앞선 --merge 결과가 로컬에만 쌓인다.
-merge_sync=""; merge_sync_n=0
-resolve_merge_sync() {
-  local counts local_only origin_only
-  # origin 이 아예 없는 저장소는 맞출 대상이 없다 — 접근 실패와 다르다.
-  if ! git -C "$main_top" remote get-url origin >/dev/null 2>&1; then merge_sync=noremote; return; fi
-  if ! git -C "$main_top" fetch -q origin "$merge_ref" 2>/dev/null; then
-    merge_block="origin 의 $merge_ref 를 받아오지 못했습니다 — 로컬이 뒤처졌는지 알 수 없습니다 (로컬 그대로 머지하려면 --no-sync)"
-    return
-  fi
-  counts=$(git -C "$main_top" rev-list --left-right --count \
-    "refs/heads/$merge_ref...refs/remotes/origin/$merge_ref" 2>/dev/null) \
-    || { merge_block="origin/$merge_ref 와 비교하지 못했습니다 (로컬 그대로 머지하려면 --no-sync)"; return; }
-  read -r local_only origin_only <<< "$counts"
-  if [ "$local_only" = 0 ] && [ "$origin_only" = 0 ]; then
-    merge_sync=same
-  elif [ "$origin_only" = 0 ]; then
-    merge_sync=ahead;  merge_sync_n=$local_only
-  elif [ "$local_only" = 0 ]; then
-    merge_sync=behind; merge_sync_n=$origin_only
-  else
-    merge_block="로컬 $merge_ref 와 origin/$merge_ref 가 갈라져 있습니다 (로컬만 ${local_only}커밋 · origin 만 ${origin_only}커밋) — 어느 쪽 기준으로 할지 정한 뒤 다시 부르세요 (로컬 그대로면 --no-sync)"
-  fi
-}
-
-# merge_tmp=1 일 때 머지 직전에 merge_ref 를 임시 워크트리로 붙인다. 경로는 저장소 밖 —
-# .claude/worktrees/ 아래면 대상 워크트리 탐지에 걸린다. 실패하면 merge_block 을 채운다.
-merge_tmp_dir=""
-merge_open_tmp() {
-  merge_tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/wtflow-merge.XXXXXX") || { merge_block="임시 디렉토리를 만들지 못했습니다"; return; }
-  if git -C "$main_top" worktree add -q "$merge_tmp_dir/wt" "$merge_ref" >/dev/null 2>&1; then
-    merge_wt="$merge_tmp_dir/wt"
-  else
-    rm -rf "$merge_tmp_dir"; merge_tmp_dir=""
-    merge_block="$merge_ref 임시 워크트리를 만들지 못했습니다"
-  fi
-}
-# 머지가 성공하든 실패하든 임시 워크트리를 남기지 않는다.
-merge_close_tmp() {
-  [ -n "$merge_tmp_dir" ] || return 0
-  git -C "$main_top" worktree remove --force "$merge_tmp_dir/wt" >/dev/null 2>&1 || true
-  rm -rf "$merge_tmp_dir"
-  git -C "$main_top" worktree prune >/dev/null 2>&1 || true
-  merge_tmp_dir=""
+# merge_run <원본>: 실제로 머지한다. 진행 메시지(✓·✗)는 그 스크립트가 stderr 로 낸다.
+# 종료 코드 그대로 — 0 머지됨 · 1 실패(abort 함) · 3 머지 전에 멈춤(merge_block 에 사유).
+merge_run() {
+  local out rc args=()
+  [ "$no_sync" = 1 ] && args+=(--no-sync)
+  out=$("$merge_into" "${args[@]}" "$1" "$merge_ref"); rc=$?
+  [ "$rc" != 3 ] || merge_block=$(printf '%s\n' "$out" | sed -n 's/^block=//p' | head -n1)
+  return "$rc"
 }
 
 # 이슈 번호 N → 작업 브랜치 역추적 (브랜치/위치 무관)
@@ -691,17 +652,20 @@ fi
 
 # ── --merge: develop 머지 대상 결정 ───────────────────────
 # develop(없으면 main)을 머지 대상으로. 그 브랜치가 체크아웃된 워크트리에서 머지한다.
-merge_ref=""; merge_wt=""; merge_block=""
 if [ "$merge" = 1 ]; then
-  resolve_merge_target
-  [ -n "$merge_block" ] || [ -n "$tip_commit" ] || merge_block="머지할 작업 tip 이 없습니다"
+  if [ -z "$tip_commit" ]; then
+    merge_block="머지할 작업 tip 이 없습니다"
+  else
+    # origin 비교 전에 대상만 정한다 — 아래 "머지할 커밋이 없습니다" 판정이 먼저 걸려야 한다.
+    merge_check "$tip_commit" --no-sync
+  fi
   # 미러 없는 작업 브랜치가 기본 브랜치보다 앞선 커밋이 없으면 합칠 것이 없다. 그대로 머지하면
   # 아무것도 안 바뀌는데 "✓ 머지" 로 보고하고 브랜치를 지운다 — 멈추고 브랜치를 남긴다.
   if [ -z "$merge_block" ] && [ "$tip_no_mirror" = 1 ] \
      && git -C "$main_top" merge-base --is-ancestor "$tip_commit" "refs/heads/$merge_ref" 2>/dev/null; then
     merge_block="머지할 커밋이 없습니다 — $tip_ref 에 $merge_ref 보다 앞선 커밋이 없습니다"
   fi
-  [ -n "$merge_block" ] || [ "$no_sync" = 1 ] || resolve_merge_sync
+  [ -n "$merge_block" ] || [ "$no_sync" = 1 ] || merge_check "$tip_commit"
 fi
 
 # ── --step N: 작업 항목 N 을 닫은 미러까지만 머지하고 끝낸다 (삭제 없음) ──
@@ -718,21 +682,11 @@ if [ -n "$step_n" ]; then
     note "[dry-run] $merge_ref ← $step_ref 머지 예정 — 작업 항목 $step_n 까지, 워크트리·브랜치는 남김."
     exit 0
   fi
-  if [ "$merge_tmp" = 1 ]; then
-    merge_open_tmp
-    [ -z "$merge_block" ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (아무것도 안 함)."
-  fi
-  if merge_out=$(git -C "$merge_wt" merge --no-ff --no-edit --log=500 "$step_ref" 2>&1); then
-    merge_close_tmp
-    note "✓ 부분 머지(no-ff): $merge_ref ← $step_ref ($(printf '%.9s' "$step_commit")) — 작업 항목 $step_n 까지"
-    note "  워크트리·브랜치는 남겼습니다 — 남은 작업 항목을 이어서 진행하세요."
-    exit 0
-  fi
-  git -C "$merge_wt" merge --abort >/dev/null 2>&1 || true
-  merge_close_tmp
-  note "✗ 머지 실패: $merge_ref ← $step_ref — abort 했습니다. 수동 해결 후 다시 시도하세요."
-  printf '%s\n' "$merge_out" | sed 's/^/    /' >&2
-  exit 1
+  merge_run "$step_ref"; merge_rc=$?
+  [ "$merge_rc" != 3 ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (아무것도 안 함)."
+  [ "$merge_rc" = 0 ] || exit 1
+  note "  작업 항목 $step_n 까지 부분 머지 — 워크트리·브랜치는 남겼습니다. 남은 작업 항목을 이어서 진행하세요."
+  exit 0
 fi
 
 # ── 삭제 계획 ─────────────────────────────────────────────
@@ -889,31 +843,12 @@ if [ "$merge" = 1 ]; then
      && [ "$(git -C "$main_top" rev-parse --verify -q "refs/heads/$marker_branch")" = "$tip_commit" ]; then
     merge_src="$marker_branch"
   fi
-  if [ "$merge_tmp" = 1 ]; then
-    merge_open_tmp
-    [ -z "$merge_block" ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (삭제 안 함)."
-  fi
-  # 뒤처졌으면 그 워크트리에서 fast-forward 로 맞춘다. `fetch origin X:X` 는 X 가 체크아웃돼 있으면
-  # git 이 거부하고, update-ref 는 그 워크트리의 인덱스를 ref 와 어긋나게 한다.
-  if [ "$merge_sync" = behind ]; then
-    if sync_out=$(git -C "$merge_wt" merge --ff-only -q "refs/remotes/origin/$merge_ref" 2>&1); then
-      note "✓ origin 반영: $merge_ref ← origin/$merge_ref fast-forward (${merge_sync_n}커밋)"
-    else
-      merge_close_tmp
-      note "✗ origin 반영 실패: $merge_ref ← origin/$merge_ref — 머지·삭제 모두 건너뜁니다."
-      printf '%s\n' "$sync_out" | sed 's/^/    /' >&2
-      exit 1
-    fi
-  fi
-  if merge_out=$(git -C "$merge_wt" merge --no-ff --no-edit --log=500 "$merge_src" 2>&1); then
-    merge_close_tmp
-    note "✓ 머지(no-ff): $merge_ref ← $merge_src ($(printf '%.9s' "$tip_commit"))"
+  # origin 이 뒤처졌으면 맞추고(✓ origin 반영), no-ff 로 머지한다 — 둘 다 wtflow-merge-into 가 한다.
+  merge_run "$merge_src"; merge_rc=$?
+  [ "$merge_rc" != 3 ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (삭제 안 함)."
+  if [ "$merge_rc" = 0 ]; then
     branch_force=1   # 머지 성공 → 모든 이슈 브랜치 삭제 (미보존도 포함)
   else
-    git -C "$merge_wt" merge --abort >/dev/null 2>&1 || true
-    merge_close_tmp
-    note "✗ 머지 실패: $merge_ref ← $merge_src — abort 했습니다. 수동 해결 후 다시 시도하세요."
-    printf '%s\n' "$merge_out" | sed 's/^/    /' >&2
     note "  머지가 성공하지 않아 워크트리·브랜치는 그대로 둡니다."
     exit 1
   fi
