@@ -162,11 +162,13 @@ disable-model-invocation: true
         없으면 없는 대로 — 적을 게 없던 이슈다
    - b. **마일스톤 note** — 계약 1 에서 이미 받아온 이슈 조회 응답의 마일스톤 식별자로 경로를
         조립해 **홈의 원본을 그대로 Read** 한다:
-        `~/.claude/notes/<group>/_milestone/<식별자>-*.md`
+        `~/.claude/notes/<group>/_milestone/open/<식별자>-*.md` — 열린 마일스톤의 note 만 이 폴더에 있다(닫힌 것은 `closed/`)
         ⚠️ **식별자 이름이 호스트마다 다르다** — GitLab `iid` · GitHub `number` · Gitea `id` · 로컬 이슈는 `view L<N> --milestone` 의 `L<M>`
         (`host-adapter.md` 의 `## 마일스톤`). GitHub 응답에서 `iid` 를 찾으면 비어 있고,
         그러면 마일스톤이 없는 것으로 잘못 판정한다
         배정이 없거나 대응 파일이 없으면 마일스톤은 없는 것이다 — 넘어간다
+        - **`open/` 에 없고 `_milestone/<식별자>-*.md` 에 있으면 예전 자리의 note 다** — 옮기는 명령을 안내하고 멈춘다
+          (`note-format.md` 의 `## 예전 자리의 마일스톤 note 옮기기`). 옮긴 뒤 `/wtflow:plan <N>` 을 다시 부르게 한다
    - 로드한 계약은 각 Step 의 `설명` 에 반영하고, 계약과 충돌하는 분해를 내지 않는다
 
    ⚠️ **읽기만 한다 — 어느 note 도 만들거나 고치지 않는다**(규율 문서 `## 상세는 이슈가 아니라 note 에`).

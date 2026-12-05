@@ -53,7 +53,7 @@ created: 2026-08-18             # 상대날짜 금지 — 낡음을 판단하는
 
 ## 마일스톤 note 형식
 
-`~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`. 마일스톤을 닫으면(`wtflow:milestone --close`) 같은 이름으로
+`~/.claude/notes/<group>/_milestone/open/<식별자>-<slug>.md`. 마일스톤을 닫으면(`wtflow:milestone --close`) 같은 이름으로
 `_milestone/closed/` 에 옮겨지고, 그 뒤로는 아무 스킬도 읽지 않는다.
 **발행 문서가 아니라 마일스톤 내내 고쳐 쓰는 현행 계약**이라 분량 제한이 없다:
 
@@ -144,3 +144,29 @@ web_url: <마일스톤 URL>
 - **`위험과 대응` 의 대응이 별도 작업이면 분할 표에 올린다.** 위험 검토가 새 이슈를 낳는 일이
   흔하다 — 마이그레이션 안전장치, 하위호환 가드, 롤백 경로 같은 것들이다. 위험만 적고 작업으로
   올리지 않으면 그 대응은 아무도 하지 않는다
+
+## 예전 자리의 마일스톤 note 옮기기
+
+열린 마일스톤의 note 는 `_milestone/open/` 에 있다. 그 전에는 `_milestone/` 바로 아래 있었다 —
+**옮기지 않은 note 는 아무 스킬도 읽지 않는다.** 읽는 자리가 `open/` 만 보기 때문이다.
+
+**알아보는 법** — 배정된 식별자로 `_milestone/open/<식별자>-*.md` 를 찾았는데 없고, `_milestone/<식별자>-*.md` 가 있다.
+배정이 없으면 보지 않는다 — 목록을 훑어 옛 note 를 찾지 않는다(`wtflow:plan` 계약 6).
+
+**옮기는 법** — 이 PC 의 옛 note 를 한 번에 옮긴다. 내용은 고치지 않는다:
+
+```
+mkdir -p ~/.claude/notes/<group>/_milestone/open
+mv ~/.claude/notes/<group>/_milestone/*-*.md ~/.claude/notes/<group>/_milestone/open/
+```
+
+- `closed/` 는 그대로 둔다 — 글롭이 `_milestone/` 바로 아래 파일만 잡는다
+- **note 를 둔 PC 마다 한 번씩 옮긴다** — note 는 PC 에만 있다
+- **스킬은 옮기지 않고 명령을 안내한다** — 홈 아래 파일이라 워크트리에 격리된 세션이 못 쓸 수 있고, 다른 세션이 같은 note 를 읽는 중일 수 있다
+
+**만났을 때 하는 일은 그 자리가 계약을 읽어야 하는지로 갈린다:**
+
+| 자리 | 처리 |
+|---|---|
+| `wtflow:plan` 계약 6b · `wtflow:milestone`(계약 4·`--close`) | **위 명령을 안내하고 멈춘다** — 계약을 못 읽은 채 계획을 내거나, 새 note 를 `open/` 에 따로 만들면 계약이 둘이 된다 |
+| `wtflow:issue` 재작성의 마일스톤 쪽 잇기 · 착수 표 행 갱신(`progress-row-update.md`) | **안내 한 줄을 내고 건너뛴다** — 본문 반영·커밋은 이미 끝났다. 옮긴 뒤 다시 부르면 된다 |

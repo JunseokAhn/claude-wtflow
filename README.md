@@ -156,10 +156,12 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 
 ```
 ~/.claude/notes/<group>/
-  <repo>/issue-<N>.md         착수 전 계약·배경의 1회 스냅샷 (issue 가 쓴다)
-  _milestone/<iid>-<slug>.md  여러 이슈·레포가 공유하는 계약 (milestone 이 쓴다)
-  _milestone/closed/          닫은 마일스톤의 note (milestone --close 가 옮긴다)
+  <repo>/issue-<N>.md              착수 전 계약·배경의 1회 스냅샷 (issue 가 쓴다)
+  _milestone/open/<iid>-<slug>.md  열린 마일스톤의 계약 — 여러 이슈·레포가 공유 (milestone 이 쓴다)
+  _milestone/closed/               닫은 마일스톤의 note (milestone --close 가 open/ 에서 옮긴다)
 ```
+
+예전 버전에서 `_milestone/` 바로 아래 둔 note 는 `open/` 으로 옮겨야 읽힙니다 — plan·milestone 이 만나면 옮기는 명령을 안내합니다.
 
 다른 이슈에 반영할 변경이 생기면 명령을 안내하지 않고 질문 창으로 묻습니다. 고르면 그 자리에서 반영합니다.
 
