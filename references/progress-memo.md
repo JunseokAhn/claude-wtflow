@@ -10,7 +10,7 @@
 
 ```
 <git-dir>/wtflow-memo          # git rev-parse --absolute-git-dir
-                               # 예 <저장소>/.git/worktrees/86-prompt-hint-progress/wtflow-memo
+                               # 예 <저장소>/.git/worktrees/86/wtflow-memo
 ```
 
 - **`git config` 에 적지 않는다** — `branch.<b>.*` 는 공용 `.git/config` 에 쓰여서, 워크트리에 격리된 세션은 그 쓰기를 거부당한다.
@@ -56,7 +56,7 @@ done=1
 
 - **`milestone`** — plan 계약 6b 의 마일스톤 배정. 호스트 마일스톤은 `%<식별자>`, 로컬 이슈는 `view L<N> --milestone` 의 `L<M>` 으로 `%L<M>`
 - **마일스톤 배정이 없으면 쓰지 않는다.** 재플랜에서 배정이 풀렸으면 그 줄을 지운다
-- **이슈 번호는 적지 않는다** — 힌트 줄이 브랜치 이름(`/#<N>-`·`/#L<N>-`)에서 읽는다
+- **이슈 번호는 적지 않는다** — 힌트 줄이 브랜치 이름(`/#<N>`·`/#L<N>`)에서 읽는다
 - **링크는 두지 않는다** — 힌트 줄은 엔진 줄 끝 글자(tail)로만 붙어 링크를 걸 수 없다(2.1.330).
   링크를 걸려고 줄을 직접 그리면 진행 표시가 아랫줄로 밀렸다
 

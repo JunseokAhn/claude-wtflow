@@ -147,7 +147,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
 
 ⚠️ **브랜치 이름을 여기서 정하지 않는다.** accumulator 이름(`<prefix>/#<N>-<slug>`)의 유도와
 생성은 전부 `/wtflow:plan` 몫이다 — 이 스킬이 이름을 정해도 넘길 채널이 없어(세션이 끊기면
-사라진다) 양쪽이 slug 를 따로 유도하는 결과만 남는다. **소유자를 하나로 둔다.**
+사라진다) 양쪽이 이름을 따로 유도하는 결과만 남는다. **소유자를 하나로 둔다.**
 **예외는 `--from-commits` 하나다** — 커밋이 이미 쌓인 브랜치를 plan 없이 곧바로 MR 로 잇는 자리라,
 이름을 넘겨받을 plan 이 없다(`## 커밋에서 역작성` 4).
 
@@ -338,7 +338,8 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
    | 기록만 정정 | 코드는 그대로 둔다 | 닫힌 채 재작성 + 정정 댓글 |
 
    - **질문에 머지 여부를 함께 보인다** — 그 이슈를 닫은 PR·MR 이 머지됐는지(`이슈 진행 신호 조회` 행의 연결 PR),
-     PR 이 없으면 기본 브랜치에 `#<N>-` 브랜치 머지 커밋이 있는지(`git log --merges --grep '#<N>-' <기본브랜치>`)
+     PR 이 없으면 기본 브랜치에 그 이슈 브랜치의 머지 커밋이 있는지(`git log --merges -E --grep "/#<N>([-']|$)" <기본브랜치>`).
+     slug 없는 브랜치의 머지 커밋은 `Merge branch 'feat/#<N>' into …` 라 번호 뒤가 `'` 다 — `#<N>-` 로만 찾으면 놓친다
    - **머지됐으면 `새 이슈 (추천)`** — 기본 브랜치에 이미 들어간 코드를 고치는 일은 새 작업이다. 다시 열면
      닫힌 이슈의 브랜치가 지워졌거나 기본 브랜치보다 낡아 있다. 머지 안 됐으면 `다시 열기 (추천)`
    - 이슈 하나가 질문 하나다. 4개를 넘으면 같은 자리에서 창을 연달아 띄운다
@@ -357,7 +358,7 @@ allowed-tools: Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_BODY_REWRITE=1
    - 라벨은 호스트 `라벨 목록` 에 있는 것만 붙인다 — 없는 라벨을 만들지 않는다
    - 계약 7 처럼 번호 `<M>` 과 URL 을 받는다
 5. **작업 이름을 바꾼다** — 로컬 이슈의 accumulator(`<prefix>/#L<N>-<slug>`)가 있으면 `wtflow-rename-work '<prefix>/#L<N>-<slug>' '<prefix>/#<M>-<slug>'`.
-   accumulator·mirror·스쿼시와 워크트리 경로(`L<N>-<slug>` → `<M>-<slug>`)를 함께 바꾼다
+   accumulator·mirror(`#L<N>-<NNN>` → `#<M>-<NNN>`)·스쿼시와 워크트리 경로(`L<N>` → `<M>`)를 함께 바꾼다 — 예전 꼴은 그 꼴 그대로 옮긴다
    - **종료 3 이면 이 세션이 그 워크트리 안이다** — `ExitWorktree({ action: "keep" })` 로 나와 스크립트가 찍은
      `git worktree move` 를 메인 체크아웃에서 돌리고, `EnterWorktree({ path: <새 경로> })` 로 다시 들어간다
    - accumulator 가 없으면(plan 전) 이 단계를 건너뛴다
@@ -378,11 +379,10 @@ Tab 제안만 따라 작업을 이어 가다 MR 을 올리면 완료 조건·의
 일은 이미 끝났으니 이슈를 커밋에서 거꾸로 쓰고, 이름을 바꿔 그 자리에서 MR 이 이슈에 엮이게 한다.
 
 1. **대상 브랜치를 정한다** — 인자가 있으면 그것, 없으면 지금 브랜치(`git symbolic-ref --short HEAD`)
-   - **이미 작업 브랜치면 멈춘다** — accumulator 이름에 `/#<N>-`·`/#L<N>-` 가 있으면 이슈가 이미 엮여 있다. 그 번호를 알린다
+   - **이미 작업 브랜치면 멈춘다** — accumulator 이름에 `/#<N>`·`/#L<N>`(뒤가 끝이거나 `-`)가 있으면 이슈가 이미 엮여 있다. 그 번호를 알린다
    - **기본 브랜치(`develop`·`main`·`master`)면 이름을 바꾸지 않고 옮긴다** — Tab 제안만 따라 develop 위에서 고치고 커밋한 경우다.
      기본 브랜치는 이름을 바꿀 수 없어, 7 에서 그 커밋들을 새 작업 브랜치로 옮긴다. 기준은 같은 이름의 원격 브랜치(`origin/develop` 등)다
      - 원격보다 앞선 커밋이 없으면 2 에서 멈춘다 — 묶을 작업이 없다
-   - 예전 이슈 없는 작업(`/+<slug>`)이면 이 절차가 아니라 `worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`
 2. **커밋을 읽는다** — 범위는 기본 브랜치(`origin/develop`, 없으면 `origin/main`)에서 갈라진 뒤의 커밋이다. 대상이 기본 브랜치면 같은 이름의 원격 브랜치보다 앞선 커밋이다
    ```
    git merge-base origin/develop '<브랜치>'

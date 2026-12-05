@@ -20,14 +20,13 @@ disable-model-invocation: true
 |---|---|---|
 | 트리거 | `/wtflow:plan 42` | `/wtflow:plan L3` |
 | accumulator (=워크트리 브랜치) | `<prefix>/#42-<slug>` | `<prefix>/#L3-<slug>` |
-| 워크트리 경로 | `.claude/worktrees/42-<slug>` | `.claude/worktrees/L3-<slug>` |
+| mirror · 스쿼시 | `<prefix>/#42-<NNN>` · `-squash` | `<prefix>/#L3-<NNN>` · `-squash` |
+| 워크트리 경로 | `.claude/worktrees/42` | `.claude/worktrees/L3` |
 | **작업 항목 (진실원)** | 호스트 이슈 본문 체크리스트 | `.claude/issues/L3.md` 체크리스트 |
 
 - **accumulator 이름이 유일한 입력이다.** `/#` 뒤 번호가 이슈를 정하고, 어디서 읽는지는 번호 꼴이 정한다
   (`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 이 해석은 wtflow:step·briefing·auto 도 똑같이 쓴다
 - **이슈가 없으면 먼저 만든다** — 인자가 문장이면 `/wtflow:issue` 로 넘긴다(`## 호출`). 이슈 없는 워크트리는 없다
-- **`/+<slug>` 워크트리는 예전 이슈 없는 작업이다** — 계약 2 에서 만나면 이전을 안내하고 멈춘다
-  (`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
 
 ⚠️ **plan 은 어떤 파일도 쓰지 않는다.** 이 스킬이 `EnterWorktree` 로 같은 세션을 워크트리에
 밀어넣으므로 plan 출력이 그대로 살아 있고, 세션이 끊겨도 Step 번호와 커밋은 mirror 분기에 남는다.
@@ -65,9 +64,8 @@ disable-model-invocation: true
    | 워크트리 안 + **다른 작업** 요청 | 현재 워크트리는 그대로 두고 3·4·5 로 **새 워크트리**를 판 뒤 진입 → 6~8 |
    | 워크트리 안 + 같은 작업 + 진행 이력 없음 | 3·4·5 skip → 6~8 (최초 플랜) |
    | 워크트리 안 + 같은 작업 + 진행 이력 있음 | 3·4·5 skip → `plan-replan.md` |
-   | 워크트리 안 + accumulator 가 `/+<slug>` | **멈추고 이전을 안내한다** — `worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기` |
 
-   - "진행 이력 있음" = 작업 항목 일부 완료 **OR** mirror 분기(`<accumulator>-<NNN>`)·브랜치 고유 커밋 존재
+   - "진행 이력 있음" = 작업 항목 일부 완료 **OR** mirror 분기(`<mirror base>``-<NNN>`)·브랜치 고유 커밋 존재
    - ⚠️ **다른 작업 요청이어도 현재 워크트리 브랜치를 체크아웃/이동하지 않는다.** 격리된 워크트리를
      추가로 팔 뿐이라 글로벌 "워크트리 이탈 금지" 와 상충하지 않는다
 
@@ -75,10 +73,11 @@ disable-model-invocation: true
 
 3. **이름 안 제시 + 사용자 확인 한 번** — accumulator 이름은 위 `## 작업 문서` 표 그대로.
    - **여기가 이 브랜치의 유일한 소유 지점이다** — 이름 유도도 생성도 전부 이 스킬이 한다.
-     wtflow:issue 는 이름을 정하지 않는다(정해도 넘길 채널이 없어 slug 만 어긋난다)
+     wtflow:issue 는 이름을 정하지 않는다(정해도 넘길 채널이 없어 두 스킬의 이름이 어긋난다)
    - `#` 때문에 브랜치명은 **항상 따옴표로 감싼다**
-   - `worktree/` prefix 금지 · 경로에 `#` 금지 · slug 끝 `squash` 금지는 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`
-   - slug 는 이슈 제목을 의미 기반 영어 kebab-case 로 옮긴 것(최대 5단어)
+   - `worktree/` prefix 금지 · 경로에 `#`·slug 금지 · slug 끝 `squash` 금지는 `worktree-discipline.md` 의 `## 브랜치 이름 규칙`
+   - slug 는 이슈 제목을 의미 기반 영어 kebab-case 로 옮긴 것(최대 5단어) — 머지 커밋 메시지에 남는 작업 설명이다.
+     mirror·스쿼시에는 붙지 않는다(`<prefix>/#<N>-<NNN>`)
    - **세션 이름도 같은 확인에 담는다** — `#<N>-<짧은 이름>`(로컬 이슈는 `#L<N>-<짧은 이름>`). 짧은 이름은
      이슈 제목의 핵심을 **응답 언어의 명사구**로 줄인 것 — 공백 포함 20자 이내,
      prefix·이슈 번호는 뺀다(예 `#63-세션 이름 자동 지정`). 질문을 따로 내지 않는다 — 멈춤이 둘이 된다
@@ -90,6 +89,8 @@ disable-model-invocation: true
    - `git fetch origin <base>` 후 `git worktree add <경로> -b "<accumulator>" origin/<base>`
      — 브랜치 생성과 워크트리 부착을 한 번에. **accumulator 이름을 반드시 명시**해야 mirror 가 붙는다
    - **같은 이름 브랜치가 이미 있으면 재사용이 기본** — 사용자가 미리 만들어 둔 마커일 가능성이 높다.
+     **slug 가 다른 같은 이슈의 accumulator 가 있어도 그것을 재사용한다** — 이름을 새로 지으면 한 이슈에 작업이 둘 생긴다.
+     찾는 법은 `git branch --list '*/#<N>' '*/#<N>-*'` 중 `-NNN`·`-squash` 로 끝나지 않는 것
      `-b` 없이 `git worktree add <경로> "<accumulator>"` 로 붙이고 tip·base 대비 ahead/behind 를 보고.
      **되묻는 건 그 브랜치가 이미 다른 워크트리에 물려 있을 때뿐**
    - **짧은 이름을 브랜치 메모에 적는다** — `git config "branch.<accumulator>.wtflowTitle" "<짧은 이름>"`.
@@ -124,7 +125,7 @@ disable-model-invocation: true
 계약 1 의 이슈 조회 본문을 쓰고 따로 조회하지 않는다. `-b <브랜치>` 가 기본 브랜치가 아닌 브랜치를 가리키면
 그 브랜치가 곧 선행이다 — 묻지 않고 그 끝에서 분기한다(이슈를 만든 뒤에 생긴 선행을 직접 지정하는 길).
 
-1. **선행 이슈마다 브랜치를 찾는다** — 이름이 `*/#<M>-*` 인 accumulator(`-<NNN>`·`-squash` 로 끝나지 않는 것).
+1. **선행 이슈마다 브랜치를 찾는다** — 이름이 `*/#<M>`·`*/#<M>-*` 인 accumulator(`-<NNN>`·`-squash` 로 끝나지 않는 것).
    로컬 `git branch --list` 에 없으면 `git ls-remote --heads origin` 에서 찾는다
 2. **들어갔는지 본다** — 선행 이슈가 닫혔거나, 브랜치 끝 커밋이 `origin/<base>` 의 조상이면 들어간 것이다
 3. **경우마다 처리한다** — 질문은 계약 3 의 이름 확인과 같은 `AskUserQuestion` 에 담는다
@@ -278,7 +279,6 @@ disable-model-invocation: true
 - 이슈 미존재 / 호스트 CLI 인증 실패 / 호스트 판별 실패 → 보고 후 중단. **새 이슈를 만들어 대신하지 않는다**(번호를 준 건
   그 이슈를 쓰겠다는 뜻)
 - 작업 설명이 한 단어 수준이라 범위를 못 세움 → **이슈를 만들기 전에** 되묻는다
-- accumulator 가 `/+<slug>`(예전 이슈 없는 작업) → 이전 안내 후 중단(계약 2)
 - 동일 이름 **브랜치** 존재 → 중단 아님, 계약 4대로 재사용이 기본
 - 동일 이름 **워크트리** 존재 → `EnterWorktree({ path })` 로 기존 워크트리 진입
 - base fetch 실패 / 현재 디렉토리가 git 워킹트리 루트 아님 → 보고 후 중단
@@ -424,7 +424,7 @@ Step 번호 뒤에 `❓`** 를 붙인다. 표 아래 한 줄로 무엇을 물을
 
 ## Step 매핑과 이후 흐름
 
-- **Step 번호 = 작업 항목 번호**, mirror 는 `<accumulator>-00N`. 커밋 누적·멈추는 자리는
+- **Step 번호 = 작업 항목 번호**, mirror 는 `<mirror base>``-00N`(`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). 커밋 누적·멈추는 자리는
   `worktree-discipline.md` 가, 커밋 절차는 `/wtflow:step` 계약이 갖는다
 - **plan 의 Step 매핑이 곧 체크박스 순서다** — Step 을 항목 번호에 정확히 고정할 것. 어긋나면 `wtflow:step` 이
   엉뚱한 줄을 켠다

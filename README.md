@@ -42,9 +42,9 @@ wtflow가 자동으로 브랜치를 생성합니다.
 
 | 이슈 | 워크트리 | 브랜치 | 커밋 |
 |---|---|---|---|
-| 작업항목1 | `feat/#1-wtflow-intro` | `feat/#1-wtflow-intro-001` | commit1<br>commit2 |
-| 작업항목2 | `feat/#1-wtflow-intro` | `feat/#1-wtflow-intro-002` | commit3 |
-| 작업항목3 | `feat/#1-wtflow-intro` | `feat/#1-wtflow-intro-003` | commit4<br>commit5 |
+| 작업항목1 | `feat/#1-wtflow-intro` | `feat/#1-001` | commit1<br>commit2 |
+| 작업항목2 | `feat/#1-wtflow-intro` | `feat/#1-002` | commit3 |
+| 작업항목3 | `feat/#1-wtflow-intro` | `feat/#1-003` | commit4<br>commit5 |
 
 작업 브랜치에서 입력하면 세션 이름이 `#<이슈번호>-<작업 이름>` 으로 붙습니다. iTerm 탭에도 띄우려면 프로필 설정 General → Title 의 "Applications in terminal may change the title" 을 켜 주세요.
 
@@ -135,8 +135,6 @@ Claude Code 가 턴이 끝난 뒤 흐리게 띄우는 제안(Tab 으로 받는 �
 | MR | 호스트 MR | 로컬 MR `.claude/mrs/L<N>.md` — 본문은 호스트 MR 과 같고 커밋되지 않습니다. 호스트에 올리려면 `/wtflow:mr --remote` |
 | 합치기 | 호스트에서 MR 머지 | `/wtflow:merge --into develop --clean` — 합친 뒤 로컬 MR 을 `closed/` 로 옮깁니다 |
 | 보이는 범위 | 팀 전체 | 그 PC 에만 — 공유하려면 `/wtflow:issue --to-host L3` |
-
-예전 이슈 없는 작업(`feat/+dark-mode`)은 이슈를 만든 뒤 `scripts/wtflow-rename-work` 로 이름을 바꿔 옮깁니다.
 
 
 ## 확인 질문

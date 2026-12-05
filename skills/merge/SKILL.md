@@ -74,11 +74,11 @@ description: >-
 **`--from` 에 이슈 번호를 적으면 그 이슈의 작업 브랜치(accumulator)가 원본이다.** 선행 작업을 이어받거나
 (`--from 109`), 한 이슈를 여러 배포에 나눠 실을 때 쓴다. 찾는 법은 `worktree-discipline.md` 의 accumulator 탐지 그대로다:
 ```
-git branch --list '*/#<N>-*' --format='%(refname:short)'
+git branch --list '*/#<N>' '*/#<N>-*' --format='%(refname:short)'
 ```
 - 결과에서 `-[0-9][0-9][0-9]`·`-squash` 로 끝나는 줄을 빼고 **하나만 남아야 한다** — 없거나 둘 이상이면 멈추고 찾은 목록을 알린다
-- **`/#<N>-` 를 통째로 맞춘다** — `109` 가 `L109` 에 걸리지 않고, `#L3` 처럼 앞의 `#` 를 붙여 와도 같다
-- `/+<slug>` 꼴(예전 이슈 없는 작업)은 이슈 번호로 찾을 수 없다 — 브랜치 이름을 그대로 적게 한다
+- **`/#<N>` 뒤가 끝이거나 `-` 인 것만 맞춘다** — slug 없는 꼴(`feat/#109`)과 예전 꼴(`feat/#109-<slug>`)을 둘 다 잡고, `#1090` 은 잡지 않는다.
+  `109` 가 `L109` 에 걸리지 않고, `#L3` 처럼 앞의 `#` 를 붙여 와도 같다
 
 **`--step <N>` 은 원본 작업의 작업 항목 N 을 닫은 분기(`<원본 accumulator>-00N`)를 원본으로 바꾼다.** 그 분기 tip 이
 「작업 항목 N 까지」 의 경계다(`worktree-discipline.md` 의 Step 모델). 방향은 바뀌지 않는다 — 대상에 따라 같은 계약이 돈다:
@@ -112,18 +112,18 @@ git branch --list '*/#<N>-*' --format='%(refname:short)'
 
    **mirror 에서 옮겨 가는 절차** — 네 단계이고, 중간에 실패하면 멈춘다:
 
-   1. **accumulator 이름을 뗀다** — mirror 이름 끝의 `-<NNN>` **하나만** 잘라낸다.
-      `feat/#70-brush-smallmask-rle-format-004` → `feat/#70-brush-smallmask-rle-format`.
-      ⚠️ slug 에도 숫자가 들어가므로 **끝의 `-[0-9][0-9][0-9]` 에만** 건다
+   1. **accumulator 를 찾는다** — mirror 이름에서 이슈 번호를 읽어 그 이슈의 accumulator 를 찾는다(`### 원본이 작업이면` 의 찾는 법).
+      `feat/#70-004` → `feat/#70-brush-smallmask-rle-format`. 이름 끝의 `-<NNN>` 을 떼는 것으로는 안 된다 — 새 꼴 mirror 에는 slug 가 없다
+      - 예전 꼴 mirror(`feat/#70-brush-smallmask-rle-format-004`)도 같은 찾기로 같은 accumulator 가 나온다
    2. **워크트리를 찾는다** — `git worktree list --porcelain` 에서 그 브랜치가 체크아웃된 경로.
       `git branch --list` 의 `+` 마커로 판정하지 않는다 — 어느 경로인지를 알려주지 않는다
    3. **없으면 붙인다** — 브랜치는 살아 있는데 워크트리만 없는 상태는 정상 경로다
       (`wtflow-clean -w` 가 워크트리만 걷어낸 뒤). accumulator 이름으로 경로를 만들어 붙인다:
       ```
-      git worktree add '.claude/worktrees/<N>-<slug>' '<accumulator>'
+      git worktree add '.claude/worktrees/<N>' '<accumulator>'
       ```
       - **브랜치 생성 옵션을 붙이지 않는다** — 있는 브랜치를 붙이는 것이지 새로 만드는 게 아니다
-      - 경로는 accumulator 에서 prefix 와 `#` 를 뗀 것(`<N>-<slug>`) —
+      - 경로는 accumulator 에서 prefix 와 `#` 를 뗀 것(`<N>`, 예전 꼴이면 `<N>-<slug>`) —
         `worktree-discipline.md` 의 `## 브랜치 이름 규칙` 그대로라 `plan` 이 만든 자리와 같다
       - **accumulator 브랜치 자체가 없으면 여기서 멈춘다** — 붙일 base 가 없다
    4. **진입한다** — `EnterWorktree({ path })`. `cd` 로 대신하지 않는다
@@ -197,7 +197,7 @@ git branch --list '*/#<N>-*' --format='%(refname:short)'
    ```
    git rev-parse --abbrev-ref HEAD                  # accumulator 이름
    git rev-parse HEAD                               # 작업 tip — 머지 판정에 쓴다
-   git branch --list '<accumulator>-[0-9][0-9][0-9]'   # --close 면 — 커밋된 Step (스크립트가 지우기 전에)
+   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-mirror-state   # --close 면 — mirror 줄이 커밋된 Step (스크립트가 지우기 전에)
    git log --reverse --format=%cs '<기본브랜치>..<accumulator>'   # --close 면 — 첫 줄이 첫 커밋 날짜 (계약 9)
    ```
    그 뒤 `--clean` 여부로 갈린다:
@@ -286,7 +286,7 @@ git branch --list '*/#<N>-*' --format='%(refname:short)'
 
    ### 작업 항목 N 까지만 (`--step <N>`)
 
-   **작업 항목 N 을 닫은 분기(`<accumulator>-00N`)의 tip 까지만 머지하고 아무것도 지우지 않는다.**
+   **작업 항목 N 을 닫은 분기(`<mirror base>``-00N`)의 tip 까지만 머지하고 아무것도 지우지 않는다.**
    그 분기 tip 이 곧 「작업 항목 N 까지」 의 경계다(`worktree-discipline.md` 의 Step 모델). 남은 항목은 같은
    워크트리에서 이어 가고, 마지막에 `--step` 없이 다시 부르면 나머지가 합쳐진다(`--clean` 이면 정리도).
    ```
@@ -313,7 +313,6 @@ git branch --list '*/#<N>-*' --format='%(refname:short)'
    |---|---|
    | 계약 8 판정이 「tip 이 안 들어감」 | **켜지도 닫지도 않는다** — 합쳐지지 않은 작업이다 |
    | 「tip 이 들어감」 (종료 코드 0 이든 1 이든) | 아래 순서로 켠 뒤 닫는다. 정리가 일부 남은 것은 이슈와 무관하다 |
-   | accumulator 가 `/+<slug>` (예전 이슈 없는 작업) | 닫을 이슈가 없다고 한 줄 알리고 끝낸다 — 머지·정리는 이미 그대로 됐다 |
 
    **순서 — 켜고, 다시 읽고, 닫는다:**
    1. **이슈 본문을 읽고 `작업 항목` 의 `- [ ]` 줄을 모은다**
@@ -425,7 +424,7 @@ git branch --list '*/#<N>-*' --format='%(refname:short)'
 워크트리를 새로 붙였으면 그 사실도 같이 적는다. 안 적으면 머지 커밋이 어디 쌓였는지 모른다.
 
 ```
-세션 이동: feat/#70-…-004 → .claude/worktrees/70-brush-smallmask-rle-format (워크트리 새로 붙임)
+세션 이동: feat/#70-004 → .claude/worktrees/70 (워크트리 새로 붙임)
 ```
 
 **계약 10 이면** — 스크립트 출력 원문 / 원본 tip 이 대상에 들어갔는지 한 줄 / push 안 됨 명시. 충돌을 풀었으면

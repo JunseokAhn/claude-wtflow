@@ -31,7 +31,7 @@ disable-model-invocation: false
 **셸 명령은 `worktree-discipline.md` 의 `### 격리 세션의 셸 명령` 꼴로 낸다** — 한 줄에 명령 하나, 변수 대입·`;` 체인 없이.
 
 1. **대상 확정** — accumulator 는 `-a` → 자동 탐지(`worktree-discipline.md` 의 accumulator 탐지). 이슈 번호는 `-N` → accumulator 의 `/#` 뒤 번호.
-   둘 다 못 구하면 한 줄 안내 후 종료. **`/+<slug>` 면 이전 안내 한 줄 후 종료**(`### 예전 +slug 작업 옮기기`)
+   둘 다 못 구하면 한 줄 안내 후 종료
 
 2. **사실 수집 — 이 출처에서만 채운다**
 

@@ -5,8 +5,8 @@
 #
 # 기본 동작: 이슈 N 의 브랜치를 모두 삭제하고 워크트리를 제거.
 #   삭제 대상  = 워크트리 브랜치 <prefix>/#<N>-<slug> (= accumulator = 이슈 마커),
-#                그들의 미러 -NNN (예: fix/#42-foo-001 … 3자리),
-#                스쿼시 브랜치 -squash (예: fix/#42-foo-squash)
+#                그들의 미러 -NNN (예: fix/#42-001 … 3자리),
+#                스쿼시 브랜치 -squash (예: fix/#42-squash)
 #                스쿼시 브랜치를 남기지 않는 이유: accumulator 만 지우면 접기 전 원본 커밋이
 #                도달 불가능해진다(접힌 커밋은 트리만 같을 뿐 별개 오브젝트).
 #   워크트리   = .../.claude/worktrees/ 아래의 해당 워크트리
@@ -57,9 +57,7 @@
 #   이슈번호         → 브랜치/위치와 무관하게 그 이슈의 브랜치들을 역추적 (예: wtflow-clean 42)
 #                      로컬 이슈는 L<N> (예: wtflow-clean L3) — #42 · #L3 처럼 # 을 붙여도 된다
 #   작업브랜치명      → 그 브랜치(및 같은 이슈번호 브랜치)를 대상으로
-#   작업 이름(slug)   → 예전 이슈 없는 작업 <prefix>/+<slug> 를 접두사 없이 지목 (예: wtflow-clean dark-mode)
-#                      새 작업은 모두 이슈가 있다 — 이전 전에 남은 예전 작업을 지우는 길로만 남겨 둔다
-#                      하나로 좁혀지지 않거나 없는 이름이면 중단한다 — 조용히 통과시키지 않는다
+#   그 밖의 이름      → 없는 브랜치면 중단한다 — 이슈 작업 브랜치의 slug 면 번호로 지정하라고 알린다
 #   생략             → 현재 체크아웃된 브랜치를 대상으로
 #   여러 개          → 위 형태를 섞어 한 번에 줄 수 있다 (예: wtflow-clean 17 19 dark-mode)
 #                      대상마다 따로 처리하고, 하나가 실패해도 나머지는 계속한다.
@@ -202,7 +200,7 @@ while [ $# -gt 0 ]; do targets+=("$1"); shift; done   # `--` 뒤는 전부 대�
 # 현재 있는 작업 = accumulator. 미러(-NNN)·스쿼시 브랜치(-squash)는 accumulator 를 지울 때 딸려 간다.
 list_works() {
   git for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E '^[^/]+/[#+]' | grep -vE -- '-([0-9][0-9][0-9]|squash)$' || true
+    | grep -E '^[^/]+/#' | grep -vE -- '-([0-9][0-9][0-9]|squash)$' || true
 }
 
 # 대상 목록을 만든 뒤, 대상마다 자기 자신을 부르기 전에 메인 체크아웃으로 옮긴다.
@@ -244,20 +242,19 @@ if [ "$except" = 1 ]; then
   for e in "${targets[@]}"; do
     en=$(num_arg "$e")
     case "${en:+num}" in
-      '')       # 브랜치명(미러·스쿼시 브랜치를 줘도 그 accumulator 로 본다) 또는 작업 이름(slug)
+      '')       # 브랜치명(미러·스쿼시 브랜치를 줘도 그 accumulator 로 본다)
                 ex_base=$(printf '%s' "$e" | sed -E 's/-([0-9][0-9][0-9]|squash)$//')
                 ex_m=$(printf '%s\n' "$ex_all" | awk -v e="$e" -v b="$ex_base" '
                   $0 == "" { next }
-                  $0 == e || $0 == b { print; next }
-                  { s = $0; if (sub(/^[^\/]+\/\+/, "", s) && s == e) print }') ;;
-      *)        ex_m=$(printf '%s\n' "$ex_all" | grep -E "/#${en}-" || true) ;;
+                  $0 == e || $0 == b { print }') ;;
+      *)        ex_m=$(printf '%s\n' "$ex_all" | grep -E "/#${en}(-|\$)" || true) ;;
     esac
     [ -n "$ex_m" ] || die "--except: '$e' 에 해당하는 작업을 찾지 못했습니다 — 아무것도 지우지 않고 중단합니다.
   현재 있는 작업:
 $(printf '%s\n' "${ex_all:-(없음)}" | sed 's/^/    /')"
     ex_keep=$(printf '%s\n%s\n' "$ex_keep" "$ex_m" | grep -v '^$' | sort -u)
     while IFS= read -r b; do
-      n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)-.*@\1@p')
+      n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)(-.*)?$@\1@p')
       [ -z "$n" ] || ex_keep_nums="${ex_keep_nums}${n} "
     done <<< "$ex_m"
   done
@@ -267,7 +264,7 @@ $(printf '%s\n' "${ex_all:-(없음)}" | sed 's/^/    /')"
   ex_targets=(); ex_seen=" "
   while IFS= read -r b; do
     [ -n "$b" ] || continue
-    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)-.*@\1@p')
+    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)(-.*)?$@\1@p')
     if [ -n "$n" ]; then
       case "$ex_keep_nums" in *" $n "*) continue ;; esac
       case "$ex_seen" in *" $n "*) continue ;; esac
@@ -325,13 +322,13 @@ if [ "$merged" = 1 ]; then
   mg_targets=(); mg_done=""; mg_open=""; mg_fresh=""; mg_seen=" "
   while IFS= read -r b; do
     [ -n "$b" ] || continue
-    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)-.*@\1@p')
+    n=$(printf '%s\n' "$b" | sed -nE 's@^[^/]+/#(L?[0-9]+)(-.*)?$@\1@p')
     if [ -n "$n" ]; then
       # 이슈 작업은 이슈 단위로 본다 — 같은 번호의 브랜치가 여럿이면 전부 병합됐을 때만 대상.
       # 대상으로는 이슈번호를 넘긴다(--except 와 같은 이유 — 브랜치명이면 둘째 호출이 "못 찾음")
       case "$mg_seen" in *" $n "*) continue ;; esac
       mg_seen="${mg_seen}${n} "
-      group=$(printf '%s\n' "$mg_all" | grep -E "^[^/]+/#${n}-")
+      group=$(printf '%s\n' "$mg_all" | grep -E "^[^/]+/#${n}(-|\$)")
     else
       group="$b"
     fi
@@ -443,7 +440,7 @@ resolve_by_number() {
   # 미러 -NNN 과 스쿼시 브랜치 -squash 는 제외 — 둘 다 accumulator 이름에 접미만 붙인 것이라
   # 접미로 안 거르면 후보가 여럿이 되어 대표 선정이 엉뚱한 브랜치를 집는다.
   cands=$(git for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E "/#${num}-" \
+    | grep -E "/#${num}(-|\$)" \
     | grep -vE -- '-([0-9][0-9][0-9]|squash)$' || true)
   local n; n=$(printf '%s\n' "$cands" | grep -c . || true)
   if [ "$n" -eq 1 ]; then
@@ -465,12 +462,12 @@ resolve_by_number() {
     printf '%s\n' "$cands" | sed 's/^/    /' >&2
     printf '%s\n' "$cands" | head -n1; return 0
   fi
-  # 브랜치로 못 찾으면 워크트리 경로(.claude/worktrees/<prefix>+<N>-…)로 시도
+  # 브랜치로 못 찾으면 워크트리 경로(.claude/worktrees/<N> · 예전 꼴 <N>-…)로 시도
   wt_br=$(wt_lines | awk -F'\t' -v n="$num" \
-    'index($1,"/.claude/worktrees/")>0 && $1 ~ ("/" n "-") {print $2; exit}')
+    'index($1,"/.claude/worktrees/")>0 && $1 ~ ("/" n "(-|$)") {print $2; exit}')
   if [ -z "$wt_br" ]; then
     # 작업 브랜치·워크트리가 없음. '#' 마커만 남았으면 '이미 정리됨'(return 2), 아예 없으면 에러(die).
-    if git for-each-ref --format='%(refname:short)' refs/heads | grep -qE "/#${num}-"; then
+    if git for-each-ref --format='%(refname:short)' refs/heads | grep -qE "/#${num}(-|\$)"; then
       return 2
     fi
     die "이슈 #${num} 에 해당하는 작업 브랜치/워크트리를 찾지 못했습니다."
@@ -478,31 +475,11 @@ resolve_by_number() {
   printf '%s\n' "$wt_br"
 }
 
-# 예전 이슈 없는 작업(<prefix>/+<slug>) → 작업 이름만으로 브랜치 역추적. 새로 생기지 않는다 — 남은 것을 지우는 길.
-# 정확히 하나로 좁혀지지 않으면 die 한다 — 없는 이름을 삭제 대상으로 적은 계획을 내면
-# 실제로는 아무것도 안 지워졌는데 정리된 것으로 오해하게 된다.
-resolve_by_slug() {
-  local slug="$1" esc cands n with_wt m alt
+# 이슈번호도 있는 브랜치명도 아닌 인자 — 지울 것을 짐작하지 않고 중단한다.
+# 없는 이름을 삭제 대상으로 적은 계획을 내면 실제로는 아무것도 안 지워졌는데 정리된 것으로 오해하게 된다.
+not_a_branch() {
+  local slug="$1" esc alt
   esc=$(printf '%s' "$slug" | sed -e 's#[][\.^$*+?(){}|]#\\&#g')
-  # 후보: accumulator <prefix>/+<slug> 만. 미러(-NNN)는 이름이 안 맞아 자연히 빠진다.
-  cands=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E "^[^/]+/\+${esc}$" || true)
-  n=$(printf '%s\n' "$cands" | grep -c . || true)
-  if [ "$n" -eq 1 ]; then
-    printf '%s\n' "$cands"; return 0
-  elif [ "$n" -gt 1 ]; then
-    # prefix 만 다른 동명 작업이 여럿 — 워크트리가 붙은 쪽으로 좁혀본다
-    with_wt=$(printf '%s\n' "$cands" | while IFS= read -r b; do
-      [ -n "$b" ] || continue
-      wt_lines | awk -F'\t' -v b="$b" '$2==b && index($1,"/.claude/worktrees/")>0 {print b; exit}'
-    done)
-    m=$(printf '%s\n' "$with_wt" | grep -c . || true)
-    if [ "$m" -eq 1 ]; then printf '%s\n' "$with_wt"; return 0; fi
-    # 이슈번호와 달리 여기서는 전부 쓸어담을 근거가 없다(같은 이름의 다른 작업일 수 있다) → 중단
-    note "작업 이름 '$slug' 에 해당하는 브랜치가 여럿입니다:"
-    printf '%s\n' "$cands" | sed 's/^/    /' >&2
-    die "어느 것인지 브랜치명을 그대로 지정하세요."
-  fi
   # 이슈 작업 브랜치로만 존재하면, 그건 번호로 지목하는 쪽이 맞다고 알려준다
   alt=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
     | grep -E "^[^/]+/#L?[0-9]+-${esc}$" || true)
@@ -511,7 +488,7 @@ resolve_by_slug() {
     printf '%s\n' "$alt" | sed 's/^/    /' >&2
     die "이슈번호로 지정하세요 (예: wtflow-clean 42)."
   fi
-  die "작업 이름 '$slug' 에 해당하는 브랜치를 찾지 못했습니다 (브랜치명을 그대로 주거나, 이슈 작업이면 번호를 주세요)."
+  die "'$slug' 에 해당하는 브랜치를 찾지 못했습니다 (브랜치명을 그대로 주거나, 이슈 작업이면 번호를 주세요)."
 }
 
 # 대상 작업 브랜치 결정
@@ -519,11 +496,11 @@ marker_only=0    # 워크트리는 없고 브랜치만 남은 상태
 if [ -n "$target_arg" ]; then
   target_num=$(num_arg "$target_arg")
   case "${target_num:+num}" in
-    '')       # 이슈번호 아님 → 있는 브랜치명이면 그대로, 아니면 작업 이름(slug)으로 역추적
+    '')       # 이슈번호 아님 → 있는 브랜치명이면 그대로, 아니면 중단(이슈 작업의 slug 면 번호를 안내)
               if git -C "$main_top" show-ref --verify --quiet "refs/heads/$target_arg"; then
                 target_branch="$target_arg"
               else
-                target_branch=$(resolve_by_slug "$target_arg") || exit 1
+                not_a_branch "$target_arg"
               fi ;;
     *)        # 이슈번호(42 · L3). return 2 = 마커만 남음(이미 정리됨)
               target_branch=$(resolve_by_number "$target_num"); rb=$?
@@ -558,7 +535,7 @@ fi
 
 # 이슈번호: 번호 인자 우선, 없으면 target_branch 에서 추출
 issue_num=$(num_arg "$target_arg")
-[ -n "$issue_num" ] || issue_num=$(printf '%s\n' "$target_branch" | sed -nE 's@^.*/#(L?[0-9]+)-.*@\1@p')
+[ -n "$issue_num" ] || issue_num=$(printf '%s\n' "$target_branch" | sed -nE 's@^.*/#(L?[0-9]+)(-.*)?$@\1@p')
 
 # 이슈 N 의 미러(-NNN)와 스쿼시 브랜치(-squash) 목록. 워크트리 브랜치 자체는 marker_branches 로
 # 따로 모아 뒤에서 합친다 — 여기에도 넣으면 삭제 목록에 같은 이름이 두 번 들어간다.
@@ -567,7 +544,7 @@ issue_num=$(num_arg "$target_arg")
 # accumulator 를 지우면서 -squash 만 남기면 접기 전 원본 커밋이 도달 불가능해진다.
 if [ -n "$issue_num" ]; then
   issue_branches=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E "/#${issue_num}-" \
+    | grep -E "/#${issue_num}(-|\$)" \
     | grep -E -- '-([0-9][0-9][0-9]|squash)$' || true)
 else
   # 이슈번호를 못 구한 비관행 브랜치: 그 브랜치와 그 미러·스쿼시 브랜치만 대상으로 한다
@@ -590,10 +567,10 @@ fi
 # 표시/분류용: 작업 브랜치(미러 아님) vs 미러 분기(-NNN)
 mirror_branches=$(printf '%s\n' "$issue_branches" | grep -E -- '-[0-9][0-9][0-9]$' || true)
 
-# 대상 워크트리: .claude/worktrees/ 아래, 경로에 +<N>- 가 있거나 target_branch 가 체크아웃된 것
+# 대상 워크트리: .claude/worktrees/ 아래, 경로가 /<N> 으로 끝나거나 /<N>- 를 품거나 target_branch 가 체크아웃된 것
 target_wt=$(wt_lines | awk -F'\t' -v n="$issue_num" -v tb="$target_branch" '
   index($1,"/.claude/worktrees/")==0 { next }
-  (n!="" && $1 ~ ("/" n "-")) || $2==tb { print $1; exit }')
+  (n!="" && $1 ~ ("/" n "(-|$)")) || $2==tb { print $1; exit }')
 
 # ── 마커('#') 분기 최상단 정렬 준비 ──────────────────────────
 # 삭제로 사라질 작업의 최신 커밋(tip)을 구해, '#' 마커 분기가 그보다 뒤처져 있으면
@@ -617,11 +594,11 @@ if [ -n "$issue_num" ]; then
   # 새 컨벤션에선 미러(-NNN)에도 '#' 가 붙는다. 미러는 이미 issue_branches 에 있으므로
   # 여기서 빼지 않으면 삭제 목록에 같은 브랜치가 두 번 들어간다(두 번째 branch -D 는 실패).
   marker_branch=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E "/#${issue_num}-" | grep -vE -- '-([0-9][0-9][0-9]|squash)$' | head -n1 || true)
+    | grep -E "/#${issue_num}(-|\$)" | grep -vE -- '-([0-9][0-9][0-9]|squash)$' | head -n1 || true)
   # 이슈 N 의 워크트리 브랜치(= 마커) — 미러·스쿼시 브랜치 제외
   # (현재 체크아웃 브랜치는 삭제 불가 → 제외)
   marker_branches=$(git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -E "/#${issue_num}-" | grep -vE -- '-([0-9][0-9][0-9]|squash)$' || true)
+    | grep -E "/#${issue_num}(-|\$)" | grep -vE -- '-([0-9][0-9][0-9]|squash)$' || true)
   if [ "$release_checkouts" != 1 ] && [ -n "$current_branch" ] && [ "$current_branch" != HEAD ]; then
     marker_branches=$(printf '%s\n' "$marker_branches" | grep -vxF "$current_branch" || true)
   fi
@@ -674,8 +651,14 @@ fi
 if [ -n "$step_n" ]; then
   step_acc="${marker_branch:-$target_branch}"
   step_acc=$(printf '%s\n' "$step_acc" | sed -E 's/-[0-9]{3}$//')
-  step_ref="$step_acc-$(printf '%03d' "$step_n")"
+  # 미러는 두 꼴이다(#83) — 번호에 바로 붙은 `<prefix>/#<N>-00N` 이 먼저, 없으면 예전 꼴 `<작업 브랜치>-00N`
+  step_short=$(printf '%s\n' "$step_acc" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p')
+  step_ref="${step_short:-$step_acc}-$(printf '%03d' "$step_n")"
   step_commit=$(git -C "$main_top" rev-parse --verify -q "refs/heads/$step_ref" || true)
+  if [ -z "$step_commit" ] && [ -n "$step_short" ] && [ "$step_short" != "$step_acc" ]; then
+    step_ref="$step_acc-$(printf '%03d' "$step_n")"
+    step_commit=$(git -C "$main_top" rev-parse --verify -q "refs/heads/$step_ref" || true)
+  fi
   [ -n "$step_commit" ] || die "--step: $step_ref 가 없습니다 — 작업 항목 $step_n 이 아직 커밋 전입니다 (아무것도 안 함)."
   [ -z "$merge_block" ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (아무것도 안 함)."
   if [ "$dry" = 1 ]; then
@@ -729,7 +712,7 @@ fi
 if [ -n "$issue_num" ]; then
   note "대상 이슈: #${issue_num}  (작업 브랜치: ${target_branch:-없음 · 마커만})"
 else
-  # 예전 이슈 없는 작업(<prefix>/+<slug>) 등 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
+  # 번호가 없는 브랜치 — 그 브랜치와 미러만 대상이다
   note "대상 작업: ${target_branch:-?}  (이슈 번호 없음 · 이 브랜치와 미러만)"
 fi
 if [ "$mode" != mirror ]; then
@@ -967,7 +950,7 @@ fi
 # ── 이슈 note 삭제 — 그 이슈의 브랜치(작업·미러·스쿼시)가 하나도 안 남았을 때만 ──
 # 미보존·실패로 건너뛴 브랜치가 남았으면 작업이 끝나지 않은 것이라 note 를 남긴다.
 if [ -n "$note_file" ]; then
-  if git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads | grep -qE "/#${issue_num}-"; then
+  if git -C "$main_top" for-each-ref --format='%(refname:short)' refs/heads | grep -qE "/#${issue_num}(-|\$)"; then
     note "  이슈 note 남김: $note_file — 이 이슈의 브랜치가 남아 있습니다"
   elif rm -f "$note_file"; then
     note "✓ 이슈 note 삭제: $note_file"

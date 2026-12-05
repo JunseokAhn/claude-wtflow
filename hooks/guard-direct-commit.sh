@@ -2,7 +2,7 @@
 #
 # PostToolUse(Bash) — 스킬을 거치지 않은 커밋 뒤 최상단 mirror 를 tip 까지 끌어올린다.
 #
-# mirror 분기(`<accumulator>-<NNN>`) 생성·FF 는 wtflow:step 절차 안에만 있다. 그런데 "커밋 직전에
+# mirror 분기(`<prefix>/#<N>-<NNN>`, 예전 꼴 `<accumulator>-<NNN>`) 생성·FF 는 wtflow:step 절차 안에만 있다. 그런데 "커밋 직전에
 # 묻지 않는다" 규율은 스킬이 끝난 뒤에도 컨텍스트에 남아, 자연어로 이어간 태스크에서 모델이
 # 스킬 대신 `git commit` 을 직접 쳤다. 커밋만 나고 mirror 가 4커밋 뒤처진 사고가 있었다(#47).
 #
@@ -72,16 +72,19 @@ common_dir=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 
 # linked worktree 에서만 — 메인 체크아웃은 두 값이 같다
 [ "$git_dir" = "$common_dir" ] && exit 0
 
-# accumulator 인가 — `<prefix>/#<N>-<slug>`(N 은 42 · L3), `-<NNN>`·`-squash` 로 끝나지 않는 것.
-# 예전 이슈 없는 작업 `<prefix>/+<slug>` 도 이전할 때까지는 mirror 를 맞춰 준다
+# accumulator 인가 — `<prefix>/#<N>-<slug>`·slug 없는 `<prefix>/#<N>`(N 은 42 · L3), `-<NNN>`·`-squash` 로 끝나지 않는 것.
 branch=$(git -C "$target" symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
 case "$branch" in
-  */\#*|*/+*) ;;
+  */\#*) ;;
   *) exit 0 ;;
 esac
 printf '%s' "$branch" | grep -Eq -- '-([0-9]{3}|squash)$' && exit 0
 
 head=$(git -C "$target" rev-parse HEAD 2>/dev/null) || exit 0
+
+# mirror 는 두 꼴이다 — 번호에 바로 붙은 `<prefix>/#<N>-NNN`, 예전 꼴 `<accumulator>-NNN`(#83)
+short=$(printf '%s' "$branch" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p')
+[ -n "$short" ] || short=$branch
 
 # ── 1단계 : HEAD 에 없는 커밋을 가진 mirror 를 먼저 흡수한다 ─────────────────────────────
 # 사용자가 자기 체크아웃에서 mirror 브랜치에 커밋하면 그 커밋은 작업 브랜치에 없다. 흡수하지
@@ -106,7 +109,8 @@ while read -r ref; do
   fi
   head=$(git -C "$target" rev-parse HEAD 2>/dev/null) || exit 0
 done <<EOF
-$(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch}-[0-9][0-9][0-9]" 2>/dev/null)
+$(git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${short}-[0-9][0-9][0-9]" 2>/dev/null)
+$([ "$short" = "$branch" ] || git -C "$target" for-each-ref --format='%(refname:short)' "refs/heads/${branch}-[0-9][0-9][0-9]" 2>/dev/null)
 EOF
 
 # ── 2단계 : 최상단 mirror 를 tip 으로 끌어올린다 ────────────────────────────────────────

@@ -28,7 +28,6 @@ disable-model-invocation: false
 
 > **체크리스트가 어디 있는지를 accumulator 이름이 정한다.** `/#` 뒤 이슈 번호가 정수면 호스트 이슈 본문,
 > `L<N>` 이면 로컬 이슈 파일이다. 커밋·분기·테스트 규율은 두 경우가 완전히 같고, 체크박스를 켜는 명령(계약 6)만 다르다.
-> **`/+<slug>` 는 예전 이슈 없는 작업이다** — 구현하지 않고 이전을 안내하고 멈춘다(`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
 
 ## 한 번 호출 = 한 Step, 그리고 멈춤 (자율 다중 Step 금지)
 
@@ -89,7 +88,9 @@ disable-model-invocation: false
 
 4. **분기 브랜치 = 작업단위(Step=주제) 1개, 커밋은 누적** — `<mirror base>-<NNN>`(3자리 zero-padding). 체크아웃 없음, **로컬만**. 커밋마다 새 분기 만들지 않는다.
 
-   > **mirror base = accumulator 이름 그대로.** 뒤에 `-<NNN>` 만 붙인다 — prefix·마커를 따로 유도하지 않는다. accumulator 본체는 워크트리에 체크아웃돼 있어 커밋마다 자동 전진하므로 별도로 `git branch -f` 할 일이 없다.
+   > **mirror base = `<prefix>/#<N>`** — accumulator 에서 slug 를 뗀 것. 뒤에 `-<NNN>` 만 붙인다.
+   > 손으로 떼지 않고 `wtflow-mirror-state` 의 `mirrorbase` 줄을 쓴다 — 예전 꼴 mirror(`<accumulator>-<NNN>`)가 이미 있는 작업은
+   > 그 줄이 accumulator 이름 그대로 나와 그 꼴로 잇는다(`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). accumulator 본체는 워크트리에 체크아웃돼 있어 커밋마다 자동 전진하므로 별도로 `git branch -f` 할 일이 없다.
 
    - **Step 은 `<번호>` 가 정한다** — 커밋 내용으로 주제를 추측하지 않는다
    - **전진(`-<NNN>` 이 이미 있음)**: mirror 를 HEAD 로 **FF-전진**. 커밋이 분기 끝에 누적되므로 fast-forward(force-push 아님). 기존 tip 은 HEAD 의 조상이어야 함
