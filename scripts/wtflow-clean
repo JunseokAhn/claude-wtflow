@@ -674,8 +674,14 @@ fi
 if [ -n "$step_n" ]; then
   step_acc="${marker_branch:-$target_branch}"
   step_acc=$(printf '%s\n' "$step_acc" | sed -E 's/-[0-9]{3}$//')
-  step_ref="$step_acc-$(printf '%03d' "$step_n")"
+  # 미러는 두 꼴이다(#83) — 번호에 바로 붙은 `<prefix>/#<N>-00N` 이 먼저, 없으면 예전 꼴 `<작업 브랜치>-00N`
+  step_short=$(printf '%s\n' "$step_acc" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p')
+  step_ref="${step_short:-$step_acc}-$(printf '%03d' "$step_n")"
   step_commit=$(git -C "$main_top" rev-parse --verify -q "refs/heads/$step_ref" || true)
+  if [ -z "$step_commit" ] && [ -n "$step_short" ] && [ "$step_short" != "$step_acc" ]; then
+    step_ref="$step_acc-$(printf '%03d' "$step_n")"
+    step_commit=$(git -C "$main_top" rev-parse --verify -q "refs/heads/$step_ref" || true)
+  fi
   [ -n "$step_commit" ] || die "--step: $step_ref 가 없습니다 — 작업 항목 $step_n 이 아직 커밋 전입니다 (아무것도 안 함)."
   [ -z "$merge_block" ] || die "--merge: $merge_block — 머지할 수 없어 중단합니다 (아무것도 안 함)."
   if [ "$dry" = 1 ]; then
