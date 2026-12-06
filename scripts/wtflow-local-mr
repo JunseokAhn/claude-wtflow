@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# wtflow-local-mr — 로컬 이슈(#L<N>) 작업의 MR 을 파일로 남기는 로컬 MR 의 작성·조회
+#
+# 사용법:
+#   wtflow-local-mr new  <L<N>> -t <제목> -F <본문 파일|-> -s <소스 브랜치> -b <타깃 브랜치>   → 만든 파일 경로 한 줄
+#   wtflow-local-mr view <L<N>> [--body|--title|--state|--path]                              → 기본은 파일 전체
+#   wtflow-local-mr edit <L<N>> -F <본문 파일|-> [-t <새 제목>]                               ← 본문 차단 훅 대상
+#   wtflow-local-mr close <L<N>>                                                             → closed/ 로 이동 · 없으면 아무것도 안 함
+#
+# 번호는 로컬 이슈 번호를 그대로 쓴다 — 로컬 MR 은 그 이슈 작업 하나에 하나다. 그 로컬 이슈가 없으면 실패한다.
+#
+# 파일 자리 — 메인 체크아웃의 .claude/mrs/L<N>.md 한 곳(wtflow-local-issue 의 .claude/issues/ 와 같은 판정).
+#   워크트리에 격리된 세션은 Write 도구로 메인 체크아웃을 못 쓰므로 이 스크립트가 쓴다.
+#   합친 뒤의 MR 은 .claude/mrs/closed/.
+#
+# 커밋 제외 — 처음 쓸 때 .git/info/exclude 에 `.claude/mrs/` 를 더한다. 저장소 .gitignore 는 건드리지 않는다.
+#
+# 파일 꼴 — 머리(front matter) + 호스트 MR 과 같은 본문:
+#   ---
+#   mr: L<N>
+#   title: <제목>
+#   source: <소스 브랜치>
+#   target: <타깃 브랜치>
+#   created: <YYYY-MM-DD>
+#   ---
+#   <본문>
+#
+# edit 는 본문 전체를 바꾼다 — 그래서 guard-body-edit.sh 가 센티넬 없는 호출을 막는다
+# (/wtflow:mr --rewrite 의 WTFLOW_BODY_REWRITE=1). 머리의 source·target·created 는 그대로 둔다.
+#
+# 종료 코드 : 0 성공 · 1 실패(이유는 stderr) · 2 사용법 오류
+#             3 이미 있음(new) — 덮어쓰지 않고 그 파일 경로를 stdout 에 찍는다
+
+set -uo pipefail
+
+die()   { printf 'wtflow-local-mr: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
+  || die "git 저장소 안에서 실행하세요."
+main_root=$(dirname "$common_dir")
+dir="$main_root/.claude/mrs"
+closed="$dir/closed"
+issues="$main_root/.claude/issues"
+
+ensure_dirs() {
+  mkdir -p "$closed" || die "$dir 를 만들 수 없습니다."
+  local ex="$common_dir/info/exclude"
+  mkdir -p "$common_dir/info" 2>/dev/null || true
+  grep -qxF '.claude/mrs/' "$ex" 2>/dev/null || printf '.claude/mrs/\n' >> "$ex"
+}
+
+# L12 · #L12 → 12. 그 밖이면 실패 — 숫자만(12)은 호스트 이슈 번호와 섞이므로 받지 않는다
+num_of() {
+  local a=${1#\#}
+  case $a in
+    L[0-9]*) a=${a#L} ;;
+    *) die "로컬 MR 번호는 L<N> 꼴이어야 합니다: $1" ;;
+  esac
+  case $a in ''|*[!0-9]*) die "로컬 MR 번호는 L<N> 꼴이어야 합니다: $1" ;; esac
+  printf '%s' "$((10#$a))"
+}
+
+# 번호의 파일 경로 — 열린 쪽 먼저, 없으면 닫힌 쪽. 둘 다 없으면 실패
+file_of() {
+  local n; n=$(num_of "$1") || exit 1
+  if   [ -f "$dir/L$n.md" ];    then printf '%s' "$dir/L$n.md"
+  elif [ -f "$closed/L$n.md" ]; then printf '%s' "$closed/L$n.md"
+  else die "로컬 MR L$n 이 없습니다 ($dir)."
+  fi
+}
+
+read_body_arg() {   # -F 값 → 본문 문자열
+  local f=$1
+  if [ "$f" = "-" ]; then cat; else [ -f "$f" ] || die "본문 파일이 없습니다: $f"; cat "$f"; fi
+}
+
+front_end_line() {  # 머리 닫는 --- 의 줄 번호
+  awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {print NR; exit}' "$1"
+}
+
+field_of() {        # 머리에서 한 칸
+  local end; end=$(front_end_line "$1")
+  [ -n "$end" ] || return 0
+  sed -n "2,$((end-1))p" "$1" | sed -n "s/^$2: //p" | head -n1
+}
+
+body_of() {
+  local end; end=$(front_end_line "$1")
+  if [ -n "$end" ]; then tail -n +"$((end+1))" "$1"; else cat "$1"; fi
+}
+
+cmd=${1:-}; [ -n "$cmd" ] || usage; shift
+
+case $cmd in
+  new)
+    [ $# -ge 1 ] || usage
+    n=$(num_of "$1") || exit 1; shift
+    title=""; bodyf=""; src=""; tgt=""
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -t) title=${2:-}; shift 2 ;;
+        -F) bodyf=${2:-}; shift 2 ;;
+        -s) src=${2:-}; shift 2 ;;
+        -b) tgt=${2:-}; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$title" ] && [ -n "$bodyf" ] && [ -n "$src" ] && [ -n "$tgt" ] || usage
+    # 이미 있으면 덮어쓰지 않는다 — 본문을 다시 받는 길은 /wtflow:mr --rewrite 하나다
+    for f in "$dir/L$n.md" "$closed/L$n.md"; do
+      [ -f "$f" ] && { printf '%s\n' "$f"; exit 3; }
+    done
+    [ -f "$issues/L$n.md" ] || [ -f "$issues/closed/L$n.md" ] \
+      || die "로컬 이슈 L$n 이 없습니다 ($issues) — 로컬 MR 은 로컬 이슈 작업에만 씁니다."
+    body=$(read_body_arg "$bodyf") || exit 1
+    ensure_dirs
+    {
+      printf -- '---\nmr: L%s\ntitle: %s\nsource: %s\ntarget: %s\ncreated: %s\n---\n\n' \
+        "$n" "$title" "$src" "$tgt" "$(date +%F)"
+      printf '%s\n' "$body"
+    } > "$dir/L$n.md" || die "L$n.md 를 쓰지 못했습니다."
+    printf '%s\n' "$dir/L$n.md"
+    ;;
+
+  view)
+    [ $# -ge 1 ] || usage
+    f=$(file_of "$1") || exit 1
+    case ${2:-} in
+      '')      cat "$f" ;;
+      --body)  body_of "$f" ;;
+      --title) field_of "$f" title ;;
+      --state) case $f in "$closed"/*) echo closed ;; *) echo open ;; esac ;;
+      --path)  printf '%s\n' "$f" ;;
+      *) usage ;;
+    esac
+    ;;
+
+  edit)
+    [ $# -ge 1 ] || usage
+    f=$(file_of "$1") || exit 1; shift
+    bodyf=""; title=""
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -F) bodyf=${2:-}; shift 2 ;;
+        -t) title=${2:-}; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [ -n "$bodyf" ] || [ -n "$title" ] || usage
+    end=$(front_end_line "$f")
+    [ -n "$end" ] || die "머리(---)가 없는 파일입니다: $f"
+    head_part=$(sed -n "1,${end}p" "$f")
+    if [ -n "$title" ]; then
+      head_part=$(printf '%s\n' "$head_part" | awk -v t="$title" 'sub(/^title: .*/, "title: " t) || 1')
+    fi
+    if [ -n "$bodyf" ]; then body=$(read_body_arg "$bodyf") || exit 1; else body=$(body_of "$f"); body=${body#$'\n'}; fi
+    tmp="$f.tmp.$$"
+    { printf '%s\n\n' "$head_part"; printf '%s\n' "$body"; } > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; die "$f 를 쓰지 못했습니다."; }
+    ;;
+
+  close)
+    # merge --into develop 이 작업을 합친 뒤 부른다. 로컬 MR 없이 합치는 작업도 흔해서 없으면 조용히 끝낸다
+    [ $# -ge 1 ] || usage
+    n=$(num_of "$1") || exit 1
+    [ -f "$closed/L$n.md" ] && { echo "로컬 MR L$n 은 이미 닫혀 있습니다."; exit 0; }
+    [ -f "$dir/L$n.md" ] || exit 0
+    mv "$dir/L$n.md" "$closed/L$n.md" || die "로컬 MR L$n 을 닫지 못했습니다."
+    printf '%s\n' "$closed/L$n.md"
+    ;;
+
+  -h|--help) usage ;;
+  *) usage ;;
+esac

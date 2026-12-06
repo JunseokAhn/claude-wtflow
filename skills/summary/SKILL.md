@@ -15,7 +15,7 @@ allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Ba
 `/wtflow:summary [<범위>] [-t <제목>] [--mr] [--no-table] [--detail] [--no-fence]`
 
 - `<범위>` (선택): git revision 범위. 미지정 시 자동 추정
-  - 워크트리면 `<accumulator base>..HEAD` (wtflow:step accumulator 또는 `origin/develop`/`origin/main` merge-base)
+  - 워크트리면 `<accumulator base>..HEAD` — base 는 `wtflow-mirror-state` 의 `base` 줄(기본 브랜치와의 merge-base, 선행 브랜치에서 분기했으면 선행과의 merge-base 중 HEAD 에 가까운 쪽)
   - 그 외 현재 브랜치의 `develop`/`main` 대비 범위
 - `-t <제목>`: 문서 제목. 미지정 시 브랜치명/이슈에서 추론
 - `--mr`: 전체 통합본 대신 **MR description 압축본** — 형식·상한은 `pr-convention.md` 를 따른다 (`### MR description 압축본`)
@@ -100,7 +100,7 @@ allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(gh *), Ba
 <번호 매긴 최종 결정 5~7개>
 
 ## 9. 오픈 이슈 / 비고
-<후속·미해결·범위 밖으로 분리한 것>
+<후속·미해결·범위 밖으로 분리한 것 — 다른 이슈로 넘길 변경이면 줄 끝에 `→ #<M>` (맡을 이슈가 없으면 `→ 새 이슈`). 질문은 부른 쪽이 낸다(handoff-changes.md)>
 ```
 
 ### MR description 압축본 (`--mr`)

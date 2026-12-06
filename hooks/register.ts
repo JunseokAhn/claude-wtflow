@@ -27,6 +27,20 @@ const BASES = ['origin/develop', 'develop', 'origin/main', 'main']
 
 const MIRROR = /-(\d{3})$/
 
+/**
+ * 작업 브랜치(accumulator) — `<prefix>/#<N>-<slug>` 또는 slug 없는 `<prefix>/#<N>`(N 은 `94` · `L3`).
+ * 번호 뒤는 끝이거나 `-` 여야 한다 — 막지 않으면 `#83` 작업이 `#830` 브랜치를 제 것으로 읽는다(#83)
+ */
+const WORK = /^[^/]+\/#(L?\d+)(?:-.+)?$/
+
+/**
+ * 새 mirror·스쿼시가 붙는 이름 — 작업 브랜치에서 slug 를 뗀 `<prefix>/#<N>`(#83).
+ * 작업 브랜치는 머지 메시지에 설명이 남게 slug 를 갖고, 꼬리를 다는 브랜치만 짧게 둔다
+ */
+function mirrorBase(accumulator: string): string {
+  return /^[^/]+\/#L?\d+/.exec(accumulator)?.[0] ?? accumulator
+}
+
 /** 칸 구분 — 마일스톤 › 이슈 › Step › Task 로 좁혀 들어가는 경로로 읽히게 */
 const SEP = ' › '
 
@@ -81,22 +95,38 @@ function plannedOf(tasks: string | undefined, step: number): number {
  * 그래서 끝난 Step 을 나중에 고쳐 커밋이 다른 Step 사이에 끼어도 Step 마다 따로 센다.
  * 경계부터 세면 끼어든 다른 Step 의 커밋 뒤만 세게 된다. reflog 가 없으면(만료·꺼짐) 경계 셈으로 물러선다.
  */
-async function stepCommits($: EngineInterface, name: string, tip: string, others: string[]): Promise<number> {
+async function stepCommits(
+  $: EngineInterface,
+  accumulator: string,
+  name: string,
+  tip: string,
+  others: string[],
+): Promise<number> {
   const logged = await git($, ['reflog', 'show', '--format=%H', `refs/heads/${name}`])
   const seen = new Set((logged ?? '').split('\n').filter(Boolean))
   if (seen.size > 0) return seen.size
 
-  return countFromBound($, tip, others)
+  return countFromBound($, accumulator, tip, others)
+}
+
+/**
+ * 기준점 후보 — 선행 브랜치에서 분기한 작업(#109)이면 그 브랜치를 앞에 더한다.
+ * 선행이 안 들어간 동안 기본 브랜치와 갈라진 곳은 선행 커밋까지 세게 된다. 가장 가까운 것을 쓰므로 더하기만 하면 된다
+ */
+async function basesOf($: EngineInterface, accumulator: string): Promise<string[]> {
+  const pred = await git($, ['config', '--get', `branch.${accumulator}.wtflowBase`])
+
+  return pred ? [pred, ...BASES] : BASES
 }
 
 /** reflog 가 없을 때 — 바로 앞 경계(다른 mirror tip 또는 기준 브랜치와 갈라진 곳)부터 이 mirror tip 까지 */
-async function countFromBound($: EngineInterface, tip: string, others: string[]): Promise<number> {
+async function countFromBound($: EngineInterface, accumulator: string, tip: string, others: string[]): Promise<number> {
   const bounds: string[] = []
 
   for (const other of others) {
     if (other !== tip && (await gitOk($, ['merge-base', '--is-ancestor', other, tip]))) bounds.push(other)
   }
-  for (const base of BASES) {
+  for (const base of await basesOf($, accumulator)) {
     const found = await git($, ['merge-base', tip, base])
     if (found !== null) bounds.push(found)
   }
@@ -124,22 +154,27 @@ async function outside($: EngineInterface): Promise<Progress | null> {
 
 type Mirror = { name: string; step: number; tip: string }
 
-/** 이 작업의 mirror(`<accumulator>-NNN`) — 이름·Step 번호·tip */
+/**
+ * 이 작업의 mirror — 이름·Step 번호·tip. 두 꼴을 다 읽는다(#83):
+ * 번호에 바로 붙은 `<prefix>/#<N>-NNN`, 예전 꼴 작업 브랜치 이름에 붙은 `<prefix>/#<N>-<slug>-NNN`
+ */
 async function mirrorsOf($: EngineInterface, accumulator: string): Promise<Mirror[]> {
+  const owners = [...new Set([mirrorBase(accumulator), accumulator])]
   const listed = await git($, [
     'for-each-ref',
     '--format=%(refname:short) %(objectname)',
-    `refs/heads/${accumulator}-*`,
+    ...owners.map(owner => `refs/heads/${owner}-*`),
   ])
 
   return (listed ?? '')
     .split('\n')
     .map(row => row.split(' '))
-    .filter(([name]) => name !== undefined && name.startsWith(`${accumulator}-`) && MIRROR.test(name))
+    // 꼬리가 정확히 `-NNN` 인 것만 — `feat/#83` 의 글롭은 다른 작업 브랜치 `feat/#83-<slug>` 의 mirror 도 받는다
+    .filter(([name]) => name !== undefined && owners.some(owner => /^-\d{3}$/.test(name.slice(owner.length)) && name.startsWith(owner)))
     .map(([name, tip]) => ({ name: name ?? '', step: Number(MIRROR.exec(name ?? '')?.[1]), tip: tip ?? '' }))
 }
 
-/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>`)가 아니면 그 밖의 표시(outside) */
+/** 지금 워크트리의 진행 — 작업 브랜치(`<prefix>/#<N>-<slug>` · `#L<N>-<slug>`)가 아니면 그 밖의 표시(outside) */
 async function compute($: EngineInterface): Promise<Progress | null> {
   const work = await workBranch($)
   if (work === null) return outside($)
@@ -179,7 +214,7 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   } else if (current === undefined) {
     rest = `Step 0${total} ${STATE.ready}`
   } else {
-    const count = await stepCommits($, current.name, current.tip, mirrors.map(m => m.tip))
+    const count = await stepCommits($, accumulator, current.name, current.tip, mirrors.map(m => m.tip))
     const planned = plannedOf(memo.get('tasks'), current.step)
     // 계획보다 커밋이 늘면 분모도 따라간다 — 하위 작업 계획은 이슈에 남지 않아 넘친 수를 보일 까닭이 없다
     const tasks = `${count}/${Math.max(planned, count)}`
@@ -196,11 +231,11 @@ async function compute($: EngineInterface): Promise<Progress | null> {
   }
 }
 
-/** 기본 브랜치 이름 — 이 브랜치가 origin 보다 앞선 것은 `merge --local` 결과와 구별할 수 없어 세지 않는다 */
+/** 기본 브랜치 이름 — 이 브랜치가 origin 보다 앞선 것은 `merge --into develop` 결과와 구별할 수 없어 세지 않는다 */
 const DEFAULTS = new Set(['develop', 'main', 'master'])
 
 /**
- * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>-` · `/#L<N>-`, 예전 `/+<slug>`)가 아닌 곳에서
+ * 이슈 없이 바꾼 코드가 있나(#94) — 작업 브랜치(`/#<N>` · `/#L<N>`)가 아닌 곳에서
  *   ① 추적 파일에 커밋 안 한 변경이 있거나
  *   ② 기본 브랜치도 작업 브랜치도 아닌 브랜치가 기본 브랜치보다 앞선 커밋을 가졌으면 참.
  * git 저장소가 아니거나 HEAD 가 브랜치에 없으면(detached) 거짓 — 판정 못 하면 제안을 건드리지 않는다.
@@ -210,7 +245,7 @@ async function issueLessChange($: EngineInterface): Promise<boolean> {
   if (head === null) return false
 
   const accumulator = head.replace(/-(\d{3}|squash)$/, '')
-  if (/^[^/]+\/(#L?\d+-|\+)./.test(accumulator)) return false
+  if (WORK.test(accumulator)) return false
 
   const dirty = await git($, ['status', '--porcelain', '--untracked-files=no'])
   if (dirty !== null && dirty !== '') return true
@@ -230,7 +265,7 @@ async function workBranch($: EngineInterface): Promise<{ accumulator: string; is
   if (head === null) return null
 
   const accumulator = head.replace(/-(\d{3}|squash)$/, '')
-  const issue = /^[^/]+\/#(L?\d+)-./.exec(accumulator)?.[1]
+  const issue = WORK.exec(accumulator)?.[1]
 
   return issue === undefined ? null : { accumulator, issue }
 }

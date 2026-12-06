@@ -85,7 +85,7 @@ This session is isolated in the worktree <경로>, but this command is too compl
 | | 누가 쓰나 | 갱신 | 왜 |
 |---|---|---|---|
 | `<repo>/issue-<N>.md` | `/wtflow:issue` 이슈당 1회 | ❌ **안 한다** | 이슈 하나짜리라 진실원(이슈 본문)이 따로 있다 |
-| `_milestone/<iid>-<slug>.md` | `/wtflow:milestone` | ✅ **진행 중 고친다** | 여러 이슈가 같은 실체를 봐야 해서 현행이어야 한다 |
+| `_milestone/open/<iid>-<slug>.md` | `/wtflow:milestone` | ✅ **진행 중 고친다** | 여러 이슈가 같은 실체를 봐야 해서 현행이어야 한다 |
 
 둘 다 `~/.claude/notes/<group>/` 아래 있다. `/wtflow:plan` 은 **둘 다 읽기만** 한다.
 
@@ -109,17 +109,35 @@ This session is isolated in the worktree <경로>, but this command is too compl
 | 종류 | 이름 | 누가 만드나 |
 |------|------|-------------|
 | **워크트리 브랜치** (= accumulator = 작업 마커) | `<prefix>/#<N>-<slug>` | 자동 (plan) |
-| **mirror 분기** (Step별) | `<prefix>/#<N>-<slug>-<NNN>` | 자동 (step) |
-| **스쿼시 브랜치** (accumulator 당 하나) | `<prefix>/#<N>-<slug>-squash` | 자동 (squash) |
+| **mirror 분기** (Step별) | `<prefix>/#<N>-<NNN>` | 자동 (step) |
+| **스쿼시 브랜치** (accumulator 당 하나) | `<prefix>/#<N>-squash` | 자동 (squash) |
+
+**slug 는 워크트리 브랜치에만 둔다(#83).** 워크트리 브랜치는 머지되는 브랜치라 그 이름이 머지 커밋 메시지
+(`Merge branch 'feat/#75-deploy-unit-partial-merge' into develop`)에 남는다 — 이력에서 무슨 작업이었는지 읽힌다.
+mirror·스쿼시는 머지되지 않는 북마크라 번호만 붙인다. 전에는 그 둘도 slug 뒤에 꼬리를 달아 이름이 길어졌다
+(`feat/#75-deploy-unit-partial-merge-002`).
+
+- slug 는 이슈 제목을 의미 기반 영어 kebab-case 로 옮긴 것(최대 5단어). `squash` 로 끝내지 않는다(아래 탐지 규칙)
+- **mirror·스쿼시 base = `<prefix>/#<N>`** — 워크트리 브랜치에서 slug 를 뗀 것. 뒤에 `-<NNN>`·`-squash` 만 붙인다.
+  `wtflow-mirror-state` 의 `mirrorbase` 줄이 이 값을 낸다 — 손으로 떼지 않는다
+
+**예전 꼴도 그대로 읽는다** — 이 규칙 전에 만든 작업이다. 이름을 바꾸지 않는다.
+
+| 예전 꼴 | 어떻게 다루나 |
+|---|---|
+| mirror·스쿼시가 워크트리 브랜치 이름 뒤에 붙은 것(`<prefix>/#<N>-<slug>-<NNN>`) | 그 작업은 끝까지 그 꼴로 잇는다 — 한 작업 안에 두 꼴을 섞지 않는다. `mirrorbase` 가 워크트리 브랜치 이름 그대로 나온다 |
+| slug 없는 워크트리 브랜치(`<prefix>/#<N>`) | 작업 브랜치로 읽는다 — mirror base 가 이름 그대로다 |
+| 워크트리 경로 `.claude/worktrees/<N>-<slug>` | 그대로 둔다 |
 
 **모든 작업에 이슈가 있다** — 호스트 이슈든 로컬 이슈든. 이슈를 안 쓰는 저장소도 로컬 이슈(`L<N>`)로
 같은 흐름(체크박스·완료 조건·재플랜)을 탄다(`host-adapter.md` 의 `## 로컬 이슈`).
 
 **이슈 번호 `<N>` 은 둘 중 하나다** — 호스트 이슈는 정수(`42`), 로컬 이슈는 `L<정수>`(`L3`).
-브랜치 `feat/#L3-dark-mode`, mirror `feat/#L3-dark-mode-001`, 워크트리 경로 `.claude/worktrees/L3-dark-mode`.
+브랜치 `feat/#L3-dark-mode`, mirror `feat/#L3-001`, 워크트리 경로 `.claude/worktrees/L3`.
 
 - **이슈를 어디서 읽고 쓰는지는 번호가 정한다** — `L` 이면 로컬 이슈, 정수면 호스트(`host-adapter.md` 의 `## 판별은 번호 → remote 주소 순서로`)
-- **`42` 와 `L42` 는 다른 이슈다** — 번호를 찾는 패턴은 `/#<N>-` 를 통째로 맞춘다(`/#42-` 는 `/#L42-` 에 안 걸린다)
+- **번호를 찾는 패턴은 번호 뒤를 끝 또는 `-` 로 막는다** — `/#<N>(-|$)`. 안 막으면 `/#83` 이 `/#830` 에 걸려
+  다른 이슈의 브랜치를 제 것으로 읽는다. `42` 와 `L42` 는 다른 이슈다 — `/#42` 는 `/#L42` 에 안 걸린다
 - 번호를 인자로 받는 명령은 `L<N>` 도 받는다 — `/wtflow:plan L3` · `wtflow-clean L3`. 앞의 `#` 는 붙여도 된다
 
 **접기 전 커밋을 위한 별도 ref 는 두지 않는다.** 스쿼시는 accumulator 를 안 건드리므로
@@ -130,45 +148,26 @@ This session is isolated in the worktree <경로>, but this command is too compl
 
 - `<prefix>` 는 커밋 컨벤션과 같은 값(`fix`/`feat`/`refactor`/`docs`/`test`/`chore`) — 이슈 종류
   라벨에서 유도한다. **워크트리 브랜치에 `worktree/` 를 쓰지 않는다** — 브랜치 목록에서 이슈 종류가
-  바로 읽히고, mirror 가 이름만 이어붙이면 되는 자연스러운 base 가 된다
+  바로 읽힌다
 - **워크트리 브랜치가 곧 이슈 마커다.** 별도 마커 브랜치를 따로 두지 않는다 — plan 이 만들고,
   워크트리에 체크아웃돼 있으니 커밋마다 자동 전진한다. 사용자가 미리 같은 이름으로 만들어 뒀으면
   새로 만들지 말고 **그대로 붙여 이어받는다**
-- **mirror base = 워크트리 브랜치 이름 그대로.** 뒤에 `-<NNN>` 만 붙인다. 워크트리 밖에서 추론해야
-  하면 기존 mirror(`git branch --list '*/#<N>-<slug>-[0-9][0-9][0-9]'`)에서 `-<NNN>` 을 떼면 된다
+- **mirror 를 찾을 때는 두 꼴을 다 본다** — `git branch --list '<prefix>/#<N>-[0-9][0-9][0-9]' '<accumulator>-[0-9][0-9][0-9]'`.
+  워크트리 밖에서 accumulator 를 찾아야 하면 이슈 번호로 찾는다(아래 accumulator 탐지) — mirror 이름에서 `-<NNN>` 을 떼면 새 꼴에선 slug 가 없다
 - `<NNN>` 은 3자리 zero-padding(`-001`) — `wtflow-clean`·`wtflow-mirror-state` 가 이 형태로 매칭한다.
   따라서 **accumulator 탐지 = `*/#*` 중 `-[0-9][0-9][0-9]` 로도 `-squash` 로도 끝나지 않는 것** 중 HEAD 와 ancestry 를 공유하는 것
   ```
   git branch --list '*/#*' --format='%(refname:short)' | grep -vE -- '-([0-9]{3}|squash)$'
   ```
-  - **`*/+*` 브랜치를 만나면 멈추고 이전을 안내한다** — 예전 이슈 없는 작업이다(`### 예전 +slug 작업 옮기기`)
-- **스쿼시 브랜치 base = 워크트리 브랜치 이름 그대로.** mirror 와 같은 자리에 `-squash` 를 붙인다 —
-  이름만 보고 어느 accumulator 것인지 읽히고, 이슈번호 역추적(`/#<N>-`)에 그대로 걸린다
+  - 번호를 알면 `git branch --list '*/#<N>' '*/#<N>-*'` 에서 같은 줄을 뺀다 — 이슈 하나에 accumulator 는 하나다
+- **스쿼시 브랜치는 mirror 와 같은 base 에 `-squash` 를 붙인다** — 이름만 보고 어느 이슈 것인지 읽히고,
+  이슈번호 역추적(`/#<N>(-|$)`)에 그대로 걸린다
 - ⚠️ **accumulator 당 스쿼시 브랜치는 하나다.** 탐지가 `-squash` 로 **끝나는지**를 보므로
   `-squash-2` 같은 둘째 이름을 만들면 그 브랜치가 accumulator 로 세어진다. 다시 접을 때는
   같은 이름을 덮어쓴다 — 접기 전 커밋은 accumulator 에 남아 있다
-- ⚠️ **slug 를 `squash` 로 끝내지 않는다.** 같은 이유로 `feat/#50-commit-squash` 는 accumulator 인데도
-  탐지에서 빠진다. 제목에서 뽑은 slug 가 그 꼴이면 plan 이 한 단어를 더해 피한다
-  (`commit-squash-skill`)
-- 워크트리 **경로**는 `.claude/worktrees/<N>-<slug>` — `#` 를 넣지 않는다.
+  - 같은 이유로 slug 가 `squash` 로 끝나는 accumulator(`feat/#50-commit-squash`)는 탐지에서 빠진다 — slug 를 그렇게 짓지 않는다
+- 워크트리 **경로**는 `.claude/worktrees/<N>` — slug 를 넣지 않고 `#` 도 넣지 않는다(예전 꼴이면 `<N>-<slug>`).
   브랜치명과 달리 경로는 셸에서 `#` 가 주석 시작이라, 따옴표가 빠지는 순간 조용히 잘린다
-
-### 예전 +slug 작업 옮기기
-
-이슈 없는 작업(adhoc)은 없어졌다. 예전에 `/wtflow:plan "<작업 설명>"` 으로 만든 `<prefix>/+<slug>` 작업은
-**이슈를 하나 만들고 이름만 바꾼다** — 작업물·커밋은 그대로다.
-
-1. 이슈를 만든다 — `/wtflow:issue "<작업 설명>"`(호스트) 또는 `--local`(로컬 이슈). 작업 항목은 그 작업의 plan 표를,
-   이미 커밋된 Step(mirror 가 있는 번호)은 `- [x]` 로 적는다
-2. 워크트리 **밖**(메인 체크아웃)에서 이름을 바꾼다 — accumulator·mirror·스쿼시·워크트리 경로를 한 번에:
-   ```
-   ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-rename-work '<prefix>/+<slug>' '<prefix>/#<N>-<slug>'
-   ```
-   워크트리 안에서 부르면 브랜치만 바꾸고 경로는 밖에서 옮길 명령을 찍는다(종료 3)
-3. `/wtflow:plan <N>` — 새 경로의 워크트리로 들어가 재플랜한다(진행 이력이 있어 `plan-replan.md` 로 간다)
-
-- **스킬이 `/+` accumulator 를 만나면 이 절차를 안내하고 멈춘다** — 체크박스·완료 조건이 없는 채로 진행하지 않는다
-- 세션 이름은 따로 손대지 않는다 — 짧은 이름 메모(`branch.<accumulator>.wtflowTitle`)가 이름을 따라가 다음 입력부터 `#<N>-<짧은 이름>` 이 된다
 
 ## 워크트리 진입은 wtflow:plan 경유
 

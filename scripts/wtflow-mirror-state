@@ -4,13 +4,17 @@
 # 사용법: wtflow-mirror-state [-C <경로>] [<accumulator>]
 #
 #   -C <경로>        그 워킹트리 기준으로 본다 (훅처럼 남의 워킹트리를 볼 때). 기본은 현재 디렉토리
-#   <accumulator>    `<prefix>/#<N>-<slug>`. 생략하면 그 워킹트리의 현재 브랜치
+#   <accumulator>    `<prefix>/#<N>-<slug>`(slug 없는 `<prefix>/#<N>` 도 받음). 생략하면 그 워킹트리의 현재 브랜치
 #
 # 출력 — 한 줄에 하나, 칸은 탭으로 나눈다:
 #
 #   accumulator  <이름>
 #   head         <짧은 해시>
 #   base         <짧은 해시>    기본 브랜치(origin/develop → develop → origin/main → main)와의 merge-base. 못 찾으면 -
+#                               branch.<accumulator>.wtflowBase(선행 브랜치)와의 merge-base 가 HEAD 에 더 가까우면 그것
+#   mirrorbase   <이름>         새 mirror·스쿼시를 붙일 이름 — `<이름>-<NNN>`·`<이름>-squash`.
+#                               `<prefix>/#<N>`(slug 를 뗀 것). 예전 꼴 mirror(`<accumulator>-<NNN>`)가 이미 있으면
+#                               그 작업은 끝까지 그 꼴로 잇는다 — accumulator 이름 그대로(#83)
 #   mirror       <NNN>  <브랜치>  <짧은 해시>  <관계>  <제목>
 #   top          <브랜치>       HEAD 의 조상(또는 HEAD 자신)인 mirror 중 HEAD 에 가장 가까운 것. 없으면 -
 #   unclassified <짧은 해시>  <제목>   base..HEAD 중 어느 mirror tip 에서도 닿지 않는 커밋
@@ -46,7 +50,7 @@ if [ -z "$acc" ]; then
   acc=$(g symbolic-ref --quiet --short HEAD 2>/dev/null) || { echo "브랜치가 아닙니다(detached HEAD)" >&2; exit 3; }
 fi
 case "$acc" in
-  */\#*|*/+*) ;;
+  */\#*) ;;
   *) echo "accumulator 가 아닙니다: $acc" >&2; exit 3 ;;
 esac
 printf '%s' "$acc" | grep -Eq -- '-([0-9]{3}|squash)$' && { echo "accumulator 가 아닙니다(mirror·스쿼시): $acc" >&2; exit 3; }
@@ -60,9 +64,36 @@ for b in origin/develop develop origin/main main; do
   base=''
 done
 
+# 선행 브랜치에서 분기한 작업(wtflow:plan 의 `### 선행 브랜치에서 분기`) — 선행이 안 들어간 동안
+# 기본 브랜치와의 merge-base 는 선행 커밋까지 범위에 넣는다. 선행 브랜치와의 merge-base 가 HEAD 에
+# 더 가까우면 그쪽을 쓴다. 선행이 들어간 뒤 기본 브랜치를 머지했으면 그쪽이 더 가까워 저절로 넘어간다
+pred=$(g config --get "branch.$acc.wtflowBase" 2>/dev/null) || pred=''
+if [ -n "$pred" ] && g rev-parse --verify --quiet "$pred^{commit}" >/dev/null; then
+  pbase=$(g merge-base "$head" "$pred" 2>/dev/null) || pbase=''
+  if [ -n "$pbase" ]; then
+    if [ -z "$base" ] || [ "$(g rev-list --count "$pbase..$head")" -lt "$(g rev-list --count "$base..$head")" ]; then
+      base=$pbase
+    fi
+  fi
+fi
+
+# mirror 는 두 꼴을 다 읽는다 — 번호에 바로 붙은 `<prefix>/#<N>-NNN` 과 예전 꼴 `<accumulator>-NNN`(#83)
+short=$(printf '%s' "$acc" | sed -nE 's@^([^/]+/#L?[0-9]+).*@\1@p')
+[ -n "$short" ] || short=$acc
+mirror_refs=$(g for-each-ref --format='%(refname:short)' "refs/heads/${short}-[0-9][0-9][0-9]" 2>/dev/null)
+mirrorbase=$short
+if [ "$acc" != "$short" ]; then
+  old_refs=$(g for-each-ref --format='%(refname:short)' "refs/heads/${acc}-[0-9][0-9][0-9]" 2>/dev/null)
+  if [ -n "$old_refs" ]; then
+    mirrorbase=$acc
+    mirror_refs=$(printf '%s\n%s\n' "$mirror_refs" "$old_refs")
+  fi
+fi
+
 printf 'accumulator\t%s\n' "$acc"
 printf 'head\t%s\n' "$(g rev-parse --short "$head")"
 if [ -n "$base" ]; then printf 'base\t%s\n' "$(g rev-parse --short "$base")"; else printf 'base\t-\n'; fi
+printf 'mirrorbase\t%s\n' "$mirrorbase"
 
 top=''; top_gap=-1; tips=''
 while read -r ref; do
@@ -89,7 +120,7 @@ while read -r ref; do
   fi
   printf 'mirror\t%s\t%s\t%s\t%s\t%s\n' "${ref##*-}" "$ref" "$(g rev-parse --short "$sha")" "$rel" "$(g log -1 --format=%s "$sha")"
 done <<EOF
-$(g for-each-ref --format='%(refname:short)' "refs/heads/${acc}-[0-9][0-9][0-9]" 2>/dev/null)
+$mirror_refs
 EOF
 
 printf 'top\t%s\n' "${top:--}"

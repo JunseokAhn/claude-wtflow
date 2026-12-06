@@ -1,7 +1,7 @@
 ---
 name: step
 description: 작업 항목 하나(Step N)를 구현→검증→로컬 커밋하고 멈춘다 + accumulator-Step 분기·체크박스 동기화. 인자 <N>/--manual/--push/--no-test/--no-quiz. "N번 작업 진행/이 항목 마무리해서 커밋" 요청과, 대화 중 한 작업 항목을 다 짰을 때 "커밋할까요?" 묻지 말고 모델이 자율 호출(마지막 작업 항목을 닫으면 정리 문서·다음 단계 안내까지). 사용자 신호는 다음 Step 진행 여부에만; 다중 Step 순회는 wtflow:auto 가 이 스킬을 반복 호출한다.
-allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(WTFLOW_CHECKBOX_SYNC=1 gh *), Bash(WTFLOW_CHECKBOX_SYNC=1 glab *), Bash(WTFLOW_CHECKBOX_SYNC=1 tea *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-mirror-state *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(*/scripts/wtflow-local-issue *), Bash(*/scripts/wtflow-memo *), Bash(WTFLOW_COMMIT=1 git *), Bash(gh *), Bash(glab *), Bash(tea *), Bash(*/scripts/wtflow-issue-check *), Bash(./gradlew *), Bash(npm *), Bash(npx *), Bash(bash -n *), Bash(*/scripts/wtflow-mirror-state *), Bash(*/scripts/wtflow-note-lock *), Bash(WTFLOW_LOCK_OWNER=* */scripts/wtflow-note-lock *), Read, Edit, Write, AskUserQuestion, Skill
 disable-model-invocation: false
 ---
 
@@ -9,7 +9,7 @@ disable-model-invocation: false
 
 **사용자에게 내는 응답·질문·안내의 언어는 `${CLAUDE_PLUGIN_ROOT}/references/response-language.md`(요청마다 정하는 응답 언어)를 따른다 — 시작 전에 읽는다.**
 
-**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. **조건부로만 읽는 것** — `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈), `--manual` 이면 `learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할), 마지막 작업 항목을 닫는 커밋이면(`## 마지막 작업 항목 판정`) `learning-done-criteria.md`(§10 완료 조건). 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
+**시작 전에 `${CLAUDE_PLUGIN_ROOT}/references/worktree-discipline.md`(브랜치 이름 규칙·Step 모델·note 종류)와 `${CLAUDE_PLUGIN_ROOT}/references/host-adapter.md`(이슈 호스트 판별·CLI 대응)를 읽는다. 확인 질문은 `${CLAUDE_PLUGIN_ROOT}/references/learning-protocol.md`(켜는 자리·질문 형식·질문 전 검사)와 `learning-predict-quiz.md`(§1 예측 퀴즈)·`learning-tradeoff.md`(§4 트레이드오프~§6 유지보수 비용), `learning-postcommit.md`(닫을 때 묻는 규칙)·`learning-intent-check.md`(§11 의도 재확인)를 읽는다. **조건부로만 읽는 것** — `--no-quiz` 가 아니면 `learning-code-quiz.md`(§7 코드 퀴즈), `--manual` 이면 `learning-user-writes.md`(§2 사용자 작성·§3 리뷰어 역할), 마지막 작업 항목을 닫는 커밋이면(`## 마지막 작업 항목 판정`) `learning-done-criteria.md`(§10 완료 조건), 구현 중 마일스톤 결정·공통 계약 값대로 짤 수 없어 멈추면 `learning-direction.md`(`#### 마일스톤 계약 멈춤의 질문`), 마지막 작업 항목을 닫을 때 다른 이슈로 넘길 변경이 남으면 `handoff-changes.md`(기준·질문 꼴). 커밋 메시지 형식은 `${CLAUDE_PLUGIN_ROOT}/references/convention-precedence.md`(어디에 적힌 컨벤션이 우선하는지) 를 먼저 읽고 `commit-convention.md` 를 읽는다. 이슈 작업에서 체크박스를 동기화할 때만 `${CLAUDE_PLUGIN_ROOT}/references/body-rewrite.md`(훅 계약)를, 그 이슈가 마일스톤에 배정돼 있으면 `progress-row-update.md`(착수 표 행 갱신)·`note-lock.md`(동시 수정 방지)도 읽는다.**
 
 ## 호출
 
@@ -28,7 +28,6 @@ disable-model-invocation: false
 
 > **체크리스트가 어디 있는지를 accumulator 이름이 정한다.** `/#` 뒤 이슈 번호가 정수면 호스트 이슈 본문,
 > `L<N>` 이면 로컬 이슈 파일이다. 커밋·분기·테스트 규율은 두 경우가 완전히 같고, 체크박스를 켜는 명령(계약 6)만 다르다.
-> **`/+<slug>` 는 예전 이슈 없는 작업이다** — 구현하지 않고 이전을 안내하고 멈춘다(`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
 
 ## 한 번 호출 = 한 Step, 그리고 멈춤 (자율 다중 Step 금지)
 
@@ -89,7 +88,9 @@ disable-model-invocation: false
 
 4. **분기 브랜치 = 작업단위(Step=주제) 1개, 커밋은 누적** — `<mirror base>-<NNN>`(3자리 zero-padding). 체크아웃 없음, **로컬만**. 커밋마다 새 분기 만들지 않는다.
 
-   > **mirror base = accumulator 이름 그대로.** 뒤에 `-<NNN>` 만 붙인다 — prefix·마커를 따로 유도하지 않는다. accumulator 본체는 워크트리에 체크아웃돼 있어 커밋마다 자동 전진하므로 별도로 `git branch -f` 할 일이 없다.
+   > **mirror base = `<prefix>/#<N>`** — accumulator 에서 slug 를 뗀 것. 뒤에 `-<NNN>` 만 붙인다.
+   > 손으로 떼지 않고 `wtflow-mirror-state` 의 `mirrorbase` 줄을 쓴다 — 예전 꼴 mirror(`<accumulator>-<NNN>`)가 이미 있는 작업은
+   > 그 줄이 accumulator 이름 그대로 나와 그 꼴로 잇는다(`worktree-discipline.md` 의 `## 브랜치 이름 규칙`). accumulator 본체는 워크트리에 체크아웃돼 있어 커밋마다 자동 전진하므로 별도로 `git branch -f` 할 일이 없다.
 
    - **Step 은 `<번호>` 가 정한다** — 커밋 내용으로 주제를 추측하지 않는다
    - **전진(`-<NNN>` 이 이미 있음)**: mirror 를 HEAD 로 **FF-전진**. 커밋이 분기 끝에 누적되므로 fast-forward(force-push 아님). 기존 tip 은 HEAD 의 조상이어야 함
@@ -154,7 +155,8 @@ disable-model-invocation: false
    - 이 스킬에서만 다른 것 : 질문 본문에 **그 항목의 commit hash** 를 적어 `git show <hash>` 로 열어 보게 한다.
      코드 퀴즈 인용 없이 의도 재확인만 나가면 hash 옆에 그 커밋들의 제목·`요약` 란도 적는다(§11 의도 재확인)
    - **이 호출이 그 Step 의 멈춤이다** — 진행 여부와 다음 Step 의 `❓` 를 같은 호출에 담는다(`## 한 번 호출 = 한 Step`).
-     마지막 작업 항목이면(`## 마지막 작업 항목 판정`) 진행 여부가 없다
+     마지막 작업 항목이면(`## 마지막 작업 항목 판정`) 진행 여부가 없고, **다른 이슈로 넘길 변경**(`handoff-changes.md`)을 같은 창에 담는다 —
+     고른 것은 답을 받은 뒤 그 자리에서 반영한다. 넘길 변경만 있고 소재·동작 변화가 없어도 이 창을 연다
    - **다음 Step 이 직접 작성 후보(plan 의 `✍`)면 질문 창 앞에 한 줄로 알린다** — 묻지 않는다(§2 사용자 작성).
      기본은 모델이 쓰므로 진행 여부 보기도 그대로다. 문장은 응답 언어로 옮겨 쓴다:
      ```
@@ -253,32 +255,21 @@ Step 을 번호 순서와 다르게 닫을 수 있다(`## mirror 불변식`).
 Step 이 완료되면 그 N번째 체크박스를 켠다.
 
 1. **이슈번호 추출** — accumulator 의 `/#` 뒤 이슈 번호(`42`·`L3`) = N (repo 는 git remote 자동). 불가면 경고·skip
-2. **이슈 본문 로드·쓰기**
-
-   | 로드 | 쓰기 |
-   |---|---|
-   | 이슈 본문 조회 | 이슈 본문 쓰기 앞에 환경변수 `WTFLOW_CHECKBOX_SYNC=1` |
-
-   **로컬 이슈(`L<N>`)는 2~4 를 한 명령으로 한다** — `wtflow-local-issue check L<N> <Step>`. 섹션 찾기·
-   위에서 Step번째 줄·그 줄만 켜기를 스크립트가 하고, 항목 수가 모자라면 실패로 끝난다(`host-adapter.md` 의 `## 로컬 이슈`).
-   완료 조건은 `--section "완료 조건"` 을 붙인다. 본문을 쓰지 않으므로 환경변수도 붙이지 않는다
-
-   **명령과 본문 필드 이름은 `host-adapter.md` 의 `## 이슈 명령 대응` 에서 꺼낸다** — 여기 박지
-   않는다. 본문 필드가 GitHub 은 `body`, GitLab 은 `description` 이라 이름째로 다르다.
-
-   ⚠️ **`WTFLOW_CHECKBOX_SYNC=1` 환경변수를 빼지 않는다** — 훅이 왜 막는지와 우회 금지는
-   `body-rewrite.md` 가 갖는다. **여기만 이름이 다른 이유**는 본문을 다시 쓰는 게 아니라
-   `- [ ]` 한 줄을 켜는 것이라서다.
-   - 그러니 **이 환경변수를 붙인 호출은 실제로 체크박스 한 줄만 바꿔야 한다.** 같은 호출에
-     본문 손질을 얹으면 예외를 우회로로 쓰는 것이다 — 본문을 고칠 일이면 `/wtflow:issue --rewrite`
-3. **Step번째 항목** — `작업 항목`(또는 `작업 계획`) 섹션 **안의** 체크리스트에서 **위에서 Step번째** `- [ ]`/`- [x]` 줄. 항목 수 < Step·섹션 모호 → 경고·skip(추측 금지)
-4. **그 줄만 토글** `- [ ]`→`- [x]` (나머지 본문 보존, 이미 `[x]` 면 no-op). 실패 시 경고만, 커밋 흐름 안 막음
+2. **한 명령으로 켠다** — 호스트 이슈든 로컬 이슈든 같다:
+   `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-issue-check <N> <Step>` (완료 조건이면 `--section "완료 조건"`)
+   - 스크립트가 본문을 읽고, `작업 항목`(또는 `작업 계획`) 섹션 **안의** 위에서 Step번째 `- [ ]` 줄만 `- [x]` 로 바꿔 쓴다.
+     나머지 본문은 바이트 그대로다. 로컬 이슈(`L<N>`)는 `wtflow-local-issue check` 로 넘긴다
+   - 이미 `[x]` 면 `이미 켜짐` 을 찍고 그대로 둔다(no-op). 항목 수 < Step·섹션 없음이면 실패로 끝난다 — 경고만, 커밋 흐름 안 막음
+   - 호스트는 GitHub·GitLab 만 다룬다 — Gitea 는 실패로 끝나니 수동 체크를 안내한다
+3. **이슈 수정 명령을 직접 부르지 않는다** — 본문을 통째로 쓰는 호출은 본문 차단 훅이 막는다(`body-rewrite.md`).
+   예전 `WTFLOW_CHECKBOX_SYNC=1` 센티넬은 없앴다(#20) — 붙여도 통과하지 않는다. 본문을 고칠 일이면 `/wtflow:issue --rewrite`
+4. **(2 가 한다)** — 번호는 아래 5~7 을 가리키는 문서가 어긋나지 않게 남긴다
 5. **요약에 명시** — "이슈 #N 항목 Step 체크", 또는 실패 사유
 6. **착수 표 행 갱신** — 체크가 실제로 켜졌으면(no-op 아님) 마일스톤 설명 착수 표의 자기 행과 후속 이슈 행을
    고쳐 게시한다(`progress-row-update.md`). 묻지 않는다. 마일스톤 배정·note 가 없으면 건너뛴다.
    실패해도 커밋은 끝났다 — 요약에 한 줄
 
-7. **진행 메모를 이 체크리스트로 다시 맞춘다** — 2 에서 읽은 본문의 `작업 항목` 체크리스트로 `steps`(항목 수)와
+7. **진행 메모를 이 체크리스트로 다시 맞춘다** — 2 뒤에 이슈 본문을 조회해(`host-adapter.md` 의 `이슈 본문·제목 조회` 행) 그 `작업 항목` 체크리스트로 `steps`(항목 수)와
    `done`(`- [x]` 인 번호)을 다시 적는다. 묻지 않는다:
    `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=<항목 수> done="<번호 …>"`
    - **다른 세션이 이슈에 작업 항목을 더했을 수 있다** — 메모만 믿으면 힌트 줄이 늘어난 항목을 모른 채 `/wtflow:mr` 을 안내한다(#99)

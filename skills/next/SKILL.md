@@ -28,7 +28,6 @@ disable-model-invocation: false
    - 이슈 본문 `작업 항목` 체크리스트(로컬 이슈면 그 파일)에서 **위에서부터 첫 `- [ ]` 줄의 번호**
    - **진행 중인 Step 이 있으면 그것을 고른다** — 첫 `- [ ]` 의 mirror 가 이미 있으면 그 항목은
      시작됐다가 안 닫힌 것이라, 새 항목보다 먼저 마저 한다. 고른 결과는 같다(같은 번호다)
-   - **accumulator 가 `/+<slug>` 면 멈추고 이전을 안내한다** — 예전 이슈 없는 작업이다(`worktree-discipline.md` 의 `### 예전 +slug 작업 옮기기`)
    - **읽은 체크리스트로 진행 메모를 다시 맞춘다** — 고르기 전에, 묻지 않고.
      `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-memo set steps=<항목 수> done="<- [x] 인 번호 …>"`.
      메모가 없거나 다른 세션이 항목을 더해 낡았으면 힌트 줄이 이것으로 바로잡힌다(`${CLAUDE_PLUGIN_ROOT}/references/progress-memo.md`)

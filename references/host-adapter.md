@@ -71,6 +71,7 @@ CLI 하위명령이 없거나 호스트마다 모델이 다른 작업(마일스�
 | 이슈 본문·제목 조회 | `gh issue view <N> --json body,title` | `glab issue view <N> --output json` | `tea issue <N> --output json` | `wtflow-local-issue view L<N>` — `--body`·`--title` 로 한 칸만 |
 | 이슈 생성 | `gh issue create -t … -l … -F <파일>` | `glab issue create -t … -l … -d "…"` | `tea issue create -t … -l …` | `wtflow-local-issue new -t … -l … -F <파일>` — 만든 번호 `L<N>` 한 줄 |
 | 이슈 본문 쓰기 | `gh issue edit <N> --body-file <파일>` | `glab issue update <N> -d "$(cat <파일>)"` | `tea issue edit <N>` | `wtflow-local-issue edit L<N> -F <파일>` |
+| 이슈 체크박스 한 줄 켜기 | `wtflow-issue-check <N> <k> [--section <섹션>]` | 같은 스크립트 | 없음 — 본문 쓰기 명령 미확인, 수동 | `wtflow-issue-check L<N> <k>` — `check` 로 넘김 |
 | 이슈 닫기 | `gh issue close <N>` | `glab issue close <N>` | `tea issue close <N>` | `wtflow-local-issue close L<N>` — `closed/` 로 이동 |
 | 이슈 담당자 지정 — 자기 | `gh issue edit <N> --add-assignee @me` | `glab issue update <N> --assignee <사용자>` — 사용자 이름은 `glab api user` 의 `username`, 미확인 | `tea issues edit <N> --add-assignees <사용자>` — 미확인 | 없음 — 이 PC 에만 있어 담당자가 늘 자기다 |
 | 이슈 담당자 해제 — 남 | `gh issue edit <N> --remove-assignee <계정>` | `glab issue update <N> --unassign` — 미확인 | 미확인 | 없음 |
@@ -120,12 +121,16 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
   본문 쓰기는 본문 차단 훅이 지켜야 한다. 훅은 Bash 명령만 본다(`hooks/hooks.json` 의 `PreToolUse` matcher)
 - **본문 쓰기는 호스트와 같은 계약이다** — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`(재작성) 을 붙이고 그 경로는 `wtflow:issue --rewrite` 하나다
 - **체크박스는 `edit` 가 아니라 `check` 로 켠다** — `check L<N> <k>` 는 `## 작업 항목` 의 k 번째, `--section "완료 조건"` 이면
-  그 섹션의 k 번째 한 줄만 켠다. 한 줄만 바꾸는 명령이라 센티넬이 필요 없다
+  그 섹션의 k 번째 한 줄만 켠다. 한 줄만 바꾸는 명령이라 센티넬이 필요 없다.
+  스킬은 호스트 이슈와 같은 `wtflow-issue-check L<N> <k>` 로 부른다 — 그 스크립트가 이 명령으로 넘긴다
 - **표의 `없음` 칸은 건너뛰는 것이 정상 경로다** — 담당자·날짜·댓글이 없다. 경고하지 않는다
 - **마일스톤은 로컬 마일스톤에만 배정한다** — `wtflow-local-issue milestone L<N> L<M>`(`## 마일스톤`). 호스트 마일스톤에는 못 넣는다
 - **로컬은 `--local` 로 켠다** — `/wtflow:issue --local` 이면 호스트가 있어도 묻지 않고 로컬이다.
   묻는 것은 remote 가 아예 없을 때 하나뿐이다. 번호를 받은 뒤의 스킬은 번호만 보고 판별한다
-- **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 계약 7)
+- **MR 도 기본이 로컬이다** — 로컬 이슈 작업의 `/wtflow:mr` 은 로컬 MR, `--remote` 면 호스트 MR(`wtflow:mr` 의 `## 로컬 MR`)
+  - 로컬 MR 은 메인 체크아웃 `.claude/mrs/L<N>.md` 하나다 — 번호는 로컬 이슈 그대로, 읽고 쓰는 길은 `${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-mr`
+  - 본문 쓰기는 로컬 이슈와 같은 계약이다 — `edit` 앞에 `WTFLOW_BODY_REWRITE=1`, 그 경로는 `wtflow:mr --rewrite` 하나다
+  - `/wtflow:merge --into develop` 이 합친 뒤 `.claude/mrs/closed/` 로 옮긴다. 커밋 제외는 `.git/info/exclude` 의 `.claude/mrs/`
 
 ## 이슈 날짜 칸 — 있는 호스트에만 쓴다
 
@@ -153,7 +158,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 | GitLab | 그룹 **또는** 프로젝트 | ✅ 그룹 마일스톤 | `id`(글로벌) · `iid`(프로젝트 안 번호) |
 | GitHub | 저장소만 | ❌ **조직 레벨이 없다** | `number` |
 | Gitea 계열 | 저장소만 | ❌ | `id` |
-| 로컬 | **로컬 마일스톤** — note 하나(`_milestone/L<N>-<slug>.md`). 로컬 이슈 머리의 `milestone` 칸으로 배정 | ❌ — 그 저장소의 로컬 이슈만 | `L<N>` |
+| 로컬 | **로컬 마일스톤** — note 하나(`_milestone/open/L<N>-<slug>.md`). 로컬 이슈 머리의 `milestone` 칸으로 배정 | ❌ — 그 저장소의 로컬 이슈만 | `L<N>` |
 
 **조직 레벨이 없는 호스트에서는 저장소 마일스톤으로 내리고, 여러 저장소를 묶는 일은 마일스톤 note 가 맡는다.**
 
@@ -163,7 +168,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - ⚠️ **없는 조직 레벨을 흉내내지 않는다** — 조직 레벨 마일스톤이 없는 호스트에서 그걸 만들려고
   API 를 뒤지지 않는다. 없으면 없는 것이다
 
-**note 경로에 쓰는 식별자도 다르다** — `~/.claude/notes/<group>/_milestone/<식별자>-<slug>.md`:
+**note 경로에 쓰는 식별자도 다르다** — `~/.claude/notes/<group>/_milestone/open/<식별자>-<slug>.md` (닫으면 `closed/`):
 
 | GitLab | GitHub | Gitea | 로컬 |
 |---|---|---|---|
@@ -190,6 +195,22 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/wtflow-local-issue <new|view|edit|check|close|reop
 - **미확인 칸이 있는 호스트에 게시하면** 게시 뒤 마일스톤 URL 을 주고 표로 보이는지 확인을 청한다.
   확인되면 이 표의 칸을 고친다
 - GitLab 행의 `-F description=@<파일>` 꼴은 아직 실행해 확인하지 않았다 — 처음 게시할 때 응답의 `description` 을 대조한다
+
+### 마일스톤 닫기 — 열린 이슈 조회 · 닫기
+
+`wtflow:milestone --close` 가 쓴다. **열린 이슈 조회가 먼저다** — 하나라도 남으면 닫지 않는다.
+
+| 호스트 | 열린 이슈 조회 | 마일스톤 닫기 |
+|---|---|---|
+| GitLab 그룹 | `glab api "groups/<group_id>/milestones/<id>/issues?state=opened&per_page=100"` | `glab api --method PUT "groups/<group>/milestones/<id>" -f state_event=close` |
+| GitLab 프로젝트 | `glab api "projects/<group>%2F<repo>/milestones/<id>/issues?state=opened&per_page=100"` | `glab api --method PUT "projects/<group>%2F<repo>/milestones/<id>" -f state_event=close` |
+| GitHub | `gh issue list -R <owner>/<repo> --milestone "<제목>" --state open --json number,title` | `gh api --method PATCH repos/<owner>/<repo>/milestones/<number> -f state=closed` |
+| Gitea | `tea issues ls --milestones "<제목>" --state open` — 미확인 | `PATCH /api/v1/repos/<owner>/<repo>/milestones/<id>` (`state=closed`) — 미확인 |
+| 로컬 | `wtflow-local-issue list` 의 열린 이슈마다 `view L<N> --milestone` 이 이 `L<M>` 인 것 | 호출 없음 — note 를 `closed/` 로 옮기는 것이 닫기다 |
+
+- **조직 레벨이 없는 호스트는 `repos:` 의 저장소마다 조회하고 닫는다** — 한 저장소라도 열린 이슈가 남으면 어느 저장소도 닫지 않는다
+- GitLab 의 식별자는 글로벌 `id` 다 — 경로 식별자 `iid` 가 아니다(위 `### 마일스톤 설명 갱신` 과 같다)
+- GitLab·Gitea 행은 아직 실행해 확인하지 않았다 — 처음 닫을 때 응답의 상태 칸(`state`)이 `closed` 인지 대조한다
 
 ## 호스트마다 다른 건 명령 이름만이 아니다
 

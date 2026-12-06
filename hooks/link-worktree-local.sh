@@ -6,7 +6,7 @@
 # 설정 없이 도는 문제를 막는다.
 #
 # wtflow note 는 여기서 걸지 않는다 — 남은 note 는 마일스톤 계약 하나뿐이고, /wtflow:plan 계약 6 이
-# 이슈의 마일스톤 배정에서 경로를 조립해 홈 원본(~/.claude/notes/<group>/_milestone/)을 직접 읽는다.
+# 이슈의 마일스톤 배정에서 경로를 조립해 홈 원본(~/.claude/notes/<group>/_milestone/open/)을 직접 읽는다.
 # 워크트리에 걸어줄 이유가 없다.
 #
 # 언어·프레임워크를 가리지 않는다. 판별은 오직 "linked worktree 인가"이며, 원본에 없는
