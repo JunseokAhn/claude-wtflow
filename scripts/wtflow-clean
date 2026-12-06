@@ -428,7 +428,8 @@ merge_check() {
 merge_run() {
   local out rc args=()
   [ "$no_sync" = 1 ] && args+=(--no-sync)
-  out=$("$merge_into" "${args[@]}" "$1" "$merge_ref"); rc=$?
+  # 빈 배열을 "${args[@]}" 로 펼치면 bash 3.2(맥 기본)는 set -u 에 걸려 멈춘다 — 있을 때만 펼친다
+  out=$("$merge_into" ${args[@]+"${args[@]}"} "$1" "$merge_ref"); rc=$?
   [ "$rc" != 3 ] || merge_block=$(printf '%s\n' "$out" | sed -n 's/^block=//p' | head -n1)
   return "$rc"
 }
